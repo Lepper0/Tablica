@@ -34,10 +34,45 @@ const RENAMABLE = ['notes', 'todo', 'timer', 'countdown', 'counter', 'snippets',
 
 const saveQuiet = debounce(() => commit('workspaces', { render: false }), 400);
 
+// Na wąskim ekranie otwarcie szuflady dotyczy tylko tej karty.
+const narrow = matchMedia('(max-width: 820px)');
+let drawerOpen = false;
+export const sidebarOpen = () => narrow.matches ? drawerOpen : S.global.sidebar.open;
+
+export function setupSidebar() {
+  narrow.addEventListener('change', () => { drawerOpen = false; rerender(); });
+  const shade = h('div', { id: 'drawerShade', hidden: true, onClick: closeDrawer });
+  document.getElementById('main').append(shade);
+}
+
+function setOpen(value) {
+  if (narrow.matches) drawerOpen = value;
+  else S.global.sidebar.open = value;
+}
+
+export function toggleSidebar() {
+  setOpen(!sidebarOpen());
+  if (narrow.matches) rerender();
+  else commit('global');
+}
+
+export function showWidgets() {
+  setOpen(true);
+  S.global.sidebar.tab = 'widgets';
+  commit('global');
+}
+
+export function closeDrawer() {
+  if (!drawerOpen) return false;
+  toggleSidebar();
+  return true;
+}
+
 export function renderSidebar() {
   const el = document.getElementById('sidebar');
-  const open = S.global.sidebar.open;
+  const open = sidebarOpen();
   el.hidden = !open;
+  document.getElementById('drawerShade').hidden = !drawerOpen;
   document.body.classList.toggle('with-sidebar', open);
   if (!open) return el.replaceChildren();
   // nie przerywaj pisania w notatkach
@@ -52,7 +87,7 @@ export function renderSidebar() {
         h('button', { class: ['seg-btn', tab === 'tree' && 'active'], 'data-tip': 'Drzewo zakładek', onClick: () => setTab('tree') }, icon('folderTree', 15))),
       tab === 'widgets' ? h('button', { class: 'icon-btn', 'data-tip': 'Dodaj widżet', onClick: (e) => addWidgetMenu(e.currentTarget) }, icon('plus', 17)) : null,
       h('span', { style: { flex: 1 } }),
-      h('button', { class: 'icon-btn', 'data-tip': 'Ukryj panel (B)', onClick: () => { S.global.sidebar.open = false; commit('global'); } }, icon('panelRight', 17))),
+      h('button', { class: 'icon-btn', 'data-tip': 'Ukryj panel (B)', onClick: toggleSidebar }, icon('panelRight', 17))),
     h('div', { class: 'side-body' }, tab === 'widgets' ? widgetsView() : treeView()),
     h('div', { class: 'side-resize', onMousedown: startResize }));
 }
@@ -71,6 +106,7 @@ function startResize(e) {
     const wv = Math.max(240, Math.min(560, startW + (startX - ev.clientX)));
     S.global.sidebar.width = wv;
     el.style.width = wv + 'px';
+    document.body.style.setProperty('--sbw', wv + 'px');
   };
   const up = () => {
     removeEventListener('mousemove', move);
@@ -105,7 +141,7 @@ export function addWidget(type, { board = false, li = 0 } = {}) {
     placeInLane(['w:' + base.id], li, 0, { silent: true });
     return base;
   }
-  S.global.sidebar.open = true;
+  setOpen(true);
   S.global.sidebar.tab = 'widgets';
   commit(['workspaces', 'global']);
   return base;
@@ -144,7 +180,7 @@ export function widgetCard(wd, i, { board = null } = {}) {
     wd.type === 'notes' && !wd.items && { icon: 'todo', label: 'Dodaj listę do odhaczania', run: () => { wd.items = []; commit('workspaces'); } },
     { icon: 'palette', label: 'Kolor…', run: () => setTimeout(() => colorMenu(card.querySelector('.widget-head'), wd), 0) },
     board
-      ? { icon: 'panelRight', label: 'Przenieś do panelu bocznego', run: () => { delete wd.place; delete wd.group; S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit(['workspaces', 'global']); } }
+      ? { icon: 'panelRight', label: 'Przenieś do panelu bocznego', run: () => { delete wd.place; delete wd.group; setOpen(true); S.global.sidebar.tab = 'widgets'; commit(['workspaces', 'global']); } }
       : lanesOn(w) && { icon: 'columns', label: 'Przenieś na tablicę', run: () => { wd.place = 'board'; commit('workspaces'); } },
     !board && { icon: 'arrowUp', label: 'Wyżej', disabled: i === 0, run: () => moveWidget(i, -1) },
     !board && { icon: 'arrowDown', label: 'Niżej', disabled: i === w.widgets.length - 1, run: () => moveWidget(i, 1) },

@@ -729,20 +729,6 @@ body.with-sidebar .minibar.pos-floating, body.with-sidebar .minibar.pos-top { ri
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 140, .45); }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------- Wąskie ekrany ---------- */
-
-@media (max-width: 1100px) {
-  .board-cols { grid-template-columns: repeat(min(var(--cols), 3), minmax(0, 1fr)); }
-  .gal-grid:not(.list) { grid-template-columns: repeat(min(var(--cols, 5), 4), minmax(0, 1fr)); }
-}
-@media (max-width: 820px) {
-  #header { grid-template-columns: auto 1fr auto; }
-  .hdr-left .icon-btn:nth-child(n+3):not(:last-child) { display: none; }
-  .board-cols { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); }
-  #sidebar { display: none; }
-  .set-side { width: 220px; }
-}
-
 /* =====================================================================
    SZLIF: animacje, mikrointerakcje, nowe elementy
    ===================================================================== */
@@ -1352,8 +1338,7 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 .lane-menu .dots, .col-menu .dots { gap: 5px; flex-wrap: nowrap; justify-content: space-between; }
 .lane-menu .dot, .col-menu .dot { width: 24px; height: 24px; flex-shrink: 0; }
 
-@media (max-width: 1100px) { .lanes { grid-template-columns: repeat(min(var(--cols), 3), minmax(0, 1fr)); } }
-@media (max-width: 820px) { .lanes { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); } }
+
 .lf-tools { display: none; opacity: 1; }
 .lane-folder:hover .lf-tools, .lane-folder:focus-within .lf-tools { display: flex; }
 .lane-folder:hover .count, .lane-folder:focus-within .count { display: none; }

@@ -433,6 +433,7 @@ export function colorDots(colors, value, onChange, { none = false, custom = fals
 
 /** Wiersz ustawień: etykieta + opis po lewej, kontrolka po prawej. */
 export function row(label, desc, control, { stack = false, keywords = '' } = {}) {
+  if (control?.matches?.('[role=switch]')) control.setAttribute('aria-label', label);
   return h('div', { class: ['set-row', stack && 'stack'], 'data-search': (label + ' ' + (desc || '') + ' ' + keywords).toLowerCase() },
     h('div', { class: 'set-text' }, h('div', { class: 'set-label' }, label), desc ? h('div', { class: 'set-desc' }, desc) : null),
     control ? h('div', { class: 'set-ctrl' }, control) : null);

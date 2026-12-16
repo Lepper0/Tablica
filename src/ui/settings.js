@@ -9,11 +9,11 @@ import { relTime, fmtDateTime, imageToDataUrl, pickFile, nItems, clone, domain }
 import { nodeIcon } from './items.js';
 import { ui } from '../app.js';
 import { modal, toggle, seg, stepper, slider, colorDots, row, group, toast, confirmDialog, formDialog } from './kit.js';
-import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason, bgImageUrl, setBgImage } from './theme.js';
+import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason, previewEvents, endPreview, bgImageUrl, setBgImage } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { autoArrange } from './views.js';
 import { setBoardCols } from './lanes.js';
-import { pickRoot, placeSeg, setPlace } from './header.js';
+import { HEADER_TOOLS, pickRoot, placeSeg, setPlace } from './header.js';
 import { setHidden } from './itemPop.js';
 import { iconPicker, rootPicker } from './dialogs.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders, tidyGroupBySite, sortFolder } from './tidy.js';
@@ -49,7 +49,7 @@ export function openSettings(section) {
   if (section) current = section;
   if (modalApi) { modalApi.close(); modalApi = null; }
   lastShown = null;
-  const search = h('input', { type: 'search', placeholder: 'Szukaj w ustawieniach', class: 'set-search-input' });
+  const search = h('input', { type: 'search', placeholder: 'Szukaj w ustawieniach', 'aria-label': 'Szukaj w ustawieniach', class: 'set-search-input' });
   const nav = h('nav', { class: 'set-nav' });
   const content = h('div', { class: 'set-content' });
 
@@ -61,6 +61,7 @@ export function openSettings(section) {
   }
 
   function paint() {
+    endPreview();
     const q = search.value.trim().toLowerCase();
     const scroll = content.scrollTop;
     if (q) {
@@ -70,7 +71,7 @@ export function openSettings(section) {
         const body = h('div', null, sectionBody(s.id, paint));
         let hits = 0;
         body.querySelectorAll('.set-row').forEach((r) => {
-          const ok = r.dataset.search.includes(q) || s.label.toLowerCase().includes(q);
+          const ok = (r.dataset.search || r.textContent.toLowerCase()).includes(q) || s.label.toLowerCase().includes(q);
           r.hidden = !ok;
           if (ok) hits++;
         });
@@ -108,13 +109,12 @@ export function openSettings(section) {
       h('img', { src: 'icons/icon48.png', width: 36, height: 36, alt: '' }),
       h('div', null, h('strong', null, 'Tablica'), h('div', { class: 'mono muted' }, 'v' + (chrome.runtime.getManifest?.().version || '2') + ' · wszystko odblokowane'))));
 
-  const box = h('div', { class: 'set-layout' }, side, h('div', { class: 'set-main' },
-    h('button', { class: 'icon-btn set-close', 'data-tip': 'Zamknij (Esc)', onClick: () => modalApi?.close() }, icon('x', 18)),
-    content));
+  const box = h('div', { class: 'set-layout' }, side, h('div', { class: 'set-main' }, content),
+    h('button', { class: 'icon-btn set-close', 'aria-label': 'Zamknij', 'data-tip': 'Zamknij (Esc)', onClick: () => modalApi?.close() }, icon('x', 18)));
   box.addEventListener('keydown', (e) => {
     if (e.key === '/' && document.activeElement !== search && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); search.focus(); }
   });
-  modalApi = modal({ body: box, width: 1040, className: 'settings-modal', onClose: () => { modalApi = null; } });
+  modalApi = modal({ body: box, width: 1040, className: 'settings-modal', onClose: () => { endPreview(); modalApi = null; } });
 }
 
 function sectionBody(id, repaint) {
@@ -172,10 +172,10 @@ function appearance(repaint) {
   const specialGrid = h('div', { class: 'special-grid' }, specials.map((t) => {
     const thumb = h('div', { class: 'sp-thumb' });
     const layer = h('div', { class: 'bg-layer' });
-    bgLayers(layer, { ...w.bg, ...t.bg, image: '', color: '' }, t.accent, t.theme);
-    thumb.append(layer, h('span', { class: 'sp-emoji' }, FX_TYPES.find((f) => f.id === t.fx)?.emoji || ''), h('i', { class: 'sp-accent', style: { background: t.accent } }));
+    bgLayers(layer, { ...w.bg, image: '', color: '', ...t.bg }, t.accent, t.theme);
+    thumb.append(layer, h('span', { class: 'sp-emoji' }, t.emoji || FX_TYPES.find((f) => f.id === t.fx)?.emoji || ''), h('i', { class: 'sp-accent', style: { background: t.accent } }));
     return h('button', {
-      class: ['sp-card', w.special === t.id && 'active'],
+      ...previewEvents(t), class: ['sp-card', w.special === t.id && 'active'],
       'data-tip': t.desc,
       onClick: () => { applySpecial(t.id); repaint(); },
     }, thumb, h('div', { class: 'sp-name' }, t.name, inSeason(t) ? h('span', { class: 'sp-badge' }, 'na teraz') : null));
@@ -185,18 +185,6 @@ function appearance(repaint) {
     onClick: () => { w.fx = { ...w.fx, type: f.id }; saveWs(); repaint(); },
   }, h('span', { class: 'emoji' }, f.emoji), f.name)));
   return [
-    group('Motywy specjalne', 'Gotowe zestawy: kolory, tło i animowany efekt. Twój poprzedni wygląd zostaje zapamiętany.', [
-      h('div', { class: 'set-row stack' }, specialGrid),
-      w.special ? row('Aktywny: ' + (SPECIAL_THEMES.find((t) => t.id === w.special)?.name || ''), 'Możesz go dalej zmieniać poniżej', h('button', { class: 'btn sm', onClick: () => { clearSpecial(); repaint(); } }, icon('rotate', 14), 'Wróć do poprzedniego wyglądu')) : null,
-    ]),
-    group('Efekt animowany', 'Działa za zakładkami i nie przeszkadza w klikaniu. Wyłącza się sam, gdy system prosi o ograniczenie ruchu.', [
-      h('div', { class: 'set-row stack' }, fxChips),
-      w.fx?.type && w.fx.type !== 'none' ? [
-        row('Gęstość', 'Ile cząsteczek naraz', slider(w.fx.density ?? 50, 0, 100, (v) => { w.fx.density = v; saveWs(); })),
-        row('Reaguje na kursor', 'Cząsteczki uciekają przed myszką', toggle(w.fx.mouse !== false, (v) => { w.fx.mouse = v; saveWs(); })),
-      ] : null,
-      S.global.animations === false ? h('p', { class: 'muted small' }, 'Animacje są wyłączone w Ustawienia → Ogólne, więc efekt jest wstrzymany.') : null,
-    ]),
     group('Motyw', null, [
       row('Motyw', null, seg([
         { value: 'system', label: 'Systemowy', icon: 'monitor' },
@@ -235,6 +223,18 @@ function appearance(repaint) {
       row('Rozmycie obrazka', 'Tylko dla własnego obrazka', slider(w.bg.blur || 0, 0, 30, (v) => { w.bg.blur = v; saveWs(); }, { fmt: (v) => v + ' px' })),
       row('Paralaksa', 'Tło lekko podąża za kursorem', toggle(w.bg.parallax, (v) => { w.bg.parallax = v; saveWs(); })),
     ]),
+    group('Motywy specjalne', 'Najedź na motyw, aby go podejrzeć. Kliknij, aby go zastosować i zapamiętać poprzedni wygląd.', [
+      h('div', { class: 'set-row stack', 'data-search': 'motywy specjalne ' + specials.map(t => t.name.toLowerCase()).join(' ') }, specialGrid),
+      w.special ? row('Aktywny: ' + (SPECIAL_THEMES.find((t) => t.id === w.special)?.name || ''), 'Możesz dalej zmieniać jego ustawienia', h('button', { class: 'btn sm', onClick: () => { clearSpecial(); repaint(); } }, icon('rotate', 14), 'Wróć do poprzedniego wyglądu')) : null,
+    ]),
+    group('Efekt animowany', 'Działa za zakładkami i nie przeszkadza w klikaniu. Wyłącza się sam, gdy system prosi o ograniczenie ruchu.', [
+      h('div', { class: 'set-row stack', 'data-search': 'efekt animowany ' + fxChips.textContent.toLowerCase() }, fxChips),
+      w.fx?.type && w.fx.type !== 'none' ? [
+        row('Gęstość', 'Ile cząsteczek naraz', slider(w.fx.density ?? 50, 0, 100, (v) => { w.fx.density = v; saveWs(); })),
+        row('Reaguje na kursor', 'Cząsteczki uciekają przed myszką', toggle(w.fx.mouse !== false, (v) => { w.fx.mouse = v; saveWs(); })),
+      ] : null,
+      S.global.animations === false ? h('p', { class: 'muted small' }, 'Animacje są wyłączone w Ustawienia → Ogólne, więc efekt jest wstrzymany.') : null,
+    ]),
   ];
 }
 
@@ -244,6 +244,7 @@ function board() {
   const w = ws();
   return [
     group('Tablica', null, [
+      row('Wielkie litery w nazwach folderów', 'Dotyczy nagłówków folderów w kolumnach', toggle(S.global.folderCaps, v => { S.global.folderCaps = v; saveG(); })),
       row('Układ tablicy', 'Kolumny: zakładki i foldery luzem w dowolnej kolumnie, każda kolumna z własną nazwą i kolorem (menu ⋯ nad kolumną). Karty folderów: każdy folder to osobna karta.', seg([{ value: 'lanes', label: 'Kolumny', icon: 'columns' }, { value: 'cards', label: 'Karty folderów', icon: 'grid' }], w.board.style || 'lanes', (v) => { w.board.style = v; saveWs(); }, { wide: true }), { stack: true, keywords: 'lanes columns cards layout' }),
       row('Styl wierszy', 'Kompaktowy mieści więcej zakładek, rozszerzony daje im więcej miejsca', seg([{ value: 'compact', label: 'Kompaktowy' }, { value: 'standard', label: 'Standardowy' }, { value: 'extended', label: 'Rozszerzony' }], w.board.rowStyle, (v) => { w.board.rowStyle = v; saveWs(); })),
       row('Kolumny', 'Ile kolumn folderów na tablicy', stepper(w.board.cols, 1, 8, (v) => { if (!setBoardCols(w, v)) return false; saveWs(); })),
@@ -345,8 +346,15 @@ function toolbar() {
   const g = S.global;
   return [
     group('Pasek narzędzi', 'Przypomnienia, sesje, kosz i ustawienia w jednym pasku', [
-      row('Położenie', null, seg([{ value: 'off', label: 'Wyłączony', icon: 'eyeOff' }, { value: 'top', label: 'U góry', icon: 'panelTop' }, { value: 'bottom', label: 'Na dole', icon: 'panelBottom' }, { value: 'floating', label: 'Pływający', icon: 'pip' }], g.toolbar, (v) => { g.toolbar = v; saveG(); }, { wide: true }), { stack: true }),
+      row('Położenie', 'Po zamknięciu panelu pasek spod widżetów staje się pływający.', seg([{ value: 'off', label: 'Wyłączony', icon: 'eyeOff' }, { value: 'top', label: 'U góry', icon: 'panelTop' }, { value: 'bottom', label: 'Na dole', icon: 'panelBottom' }, { value: 'floating', label: 'Pływający', icon: 'pip' }, { value: 'dock', label: 'Pod widżetami', icon: 'panelRight' }], g.toolbar, (v) => { g.toolbar = v; saveG(); }, { wide: true }), { stack: true }),
+      row('Automatycznie ukrywaj pasek', 'Najedź na krawędź paska lub przejdź do niego klawiszem Tab.', toggle(g.toolbarAutoHide, v => { g.toolbarAutoHide = v; saveG(); })),
     ]),
+    group('Ikony w nagłówku', 'Wyłączone ikony znajdziesz w menu „Więcej narzędzi”. W wąskim oknie część ikon trafia tam automatycznie.',
+      Object.entries(HEADER_TOOLS).map(([id, label]) => row(label, null, toggle(!g.headerHidden.includes(id), visible => {
+        g.headerHidden = g.headerHidden.filter(key => key !== id);
+        if (!visible) g.headerHidden.push(id);
+        saveG();
+      }), { keywords: 'ikony nagłówek' }))),
     group(null, null, [
       row('Przestrzenie robocze', 'Przełącznik przestrzeni: w małym pasku albo w nagłówku', placeSeg('ws'), { stack: true, keywords: 'workspaces switcher' }),
       row('Przypięte linki', 'Najważniejsze zakładki: jako ikony w małym pasku albo jako pasek pod nagłówkiem', placeSeg('pin'), { stack: true, keywords: 'pinned' }),

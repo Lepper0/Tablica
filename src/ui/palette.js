@@ -17,7 +17,7 @@ import { openSessions, saveCurrentTabs } from './sessions.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders } from './tidy.js';
 import { exportBackup, exportBookmarksHtml } from './backup.js';
 import { lanesOn } from './lanes.js';
-import { addWidget } from './sidebar.js';
+import { addWidget, sidebarOpen, toggleSidebar, showWidgets } from './sidebar.js';
 
 /** Folder, do którego trafiają nowe zakładki z klawiatury/wklejania/palety. */
 export function currentTargetFolder() {
@@ -115,7 +115,7 @@ function commands() {
     { icon: 'bookmarkPlus', title: 'Nowa zakładka', kbd: 'N', run: () => newBookmarkDialog(currentTargetFolder()) },
     { icon: 'folderPlus', title: 'Nowy folder', run: () => newFolderDialog(currentTargetFolder()) },
     { icon: 'note', title: 'Nowa notatka', run: () => (lanesOn(w) ? addWidget('notes', { board: true }) : addWidget('notes')) },
-    { icon: 'widgets', title: 'Nowy widżet…', run: () => { S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit('global'); } },
+    { icon: 'widgets', title: 'Nowy widżet…', run: showWidgets },
     { icon: 'bell', title: 'Nowe przypomnienie', run: () => reminderDialog() },
     { icon: 'search', title: 'Szukaj na tablicy', kbd: 'F', run: focusSearch },
     { icon: 'columns', title: 'Widok: Tablica', hint: w.view === 'board' ? 'aktywny' : '', run: set(() => { w.view = 'board'; commit('workspaces'); }) },
@@ -126,7 +126,7 @@ function commands() {
     { icon: 'contrast', title: 'Motyw: Czarny', run: set(() => { w.theme = 'black'; commit('workspaces'); }) },
     { icon: 'monitor', title: 'Motyw: Systemowy', run: set(() => { w.theme = 'system'; commit('workspaces'); }) },
     { icon: g.privacy ? 'eye' : 'eyeOff', title: g.privacy ? 'Wyłącz tryb prywatny' : 'Włącz tryb prywatny', kbd: 'P', run: set(() => { g.privacy = !g.privacy; commit('global'); }) },
-    { icon: 'panelRight', title: g.sidebar.open ? 'Ukryj panel boczny' : 'Pokaż panel boczny', kbd: 'B', run: set(() => { g.sidebar.open = !g.sidebar.open; commit('global'); }) },
+    { icon: 'panelRight', title: sidebarOpen() ? 'Ukryj panel boczny' : 'Pokaż panel boczny', kbd: 'B', run: toggleSidebar },
     { icon: 'checkSquare', title: 'Zaznaczanie wielu', kbd: 'S', run: set(() => { ui.selectMode = true; rerender(); }) },
     { icon: 'columns', title: 'Ułóż kolumny automatycznie', run: autoArrange },
     { icon: 'pip', title: 'Pasek i nagłówek (położenie, przestrzenie, przypięte)', run: () => openSettings('toolbar') },

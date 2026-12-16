@@ -31,6 +31,13 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Dopasowanie interfejsu
+
+- W **Ustawienia → Pasek i nagłówek** wybierz ikony widoczne na górze. Pozostałe polecenia otworzysz przez **⋯**. Możesz też umieścić pasek narzędzi pod widżetami albo włączyć automatyczne ukrywanie.
+- W wąskim oknie **B** wysuwa panel nad zakładkami, a **Esc** go zamyka. Po poszerzeniu okna wraca poprzedni układ. Liczba kolumn na ekranie zależy od miejsca po odjęciu panelu. Zapisany układ pozostaje bez zmian.
+- W **Ustawienia → Tablica i galeria** możesz przywrócić wielkie litery w nagłówkach folderów.
+- Najedź na motyw w menu **Wygląd**, aby zobaczyć podgląd. Kliknij, aby go wybrać. Dostępne są też cztery motywy bez animacji — Minimalistyczny, Produktywny, AMOLED i Glass.
+
 ## Co nowego w 2.6
 
 - **2.6.1:** łatwiej trafić przy przeciąganiu – cała kolumna (także pasek nad nią i pusta przestrzeń pod zawartością) przyjmuje upuszczenie, a strefa „do folderu” na nagłówku folderu jest dwa razy większa.

@@ -6,6 +6,10 @@ import { usedPhotoIds } from './widgets2.js';
 
 /* Motywy specjalne: gotowe zestawy – motyw, akcent, tło i animowany efekt. season = miesiące (0–11), kiedy pasują najbardziej. */
 export const SPECIAL_THEMES = [
+  { id: 'minimal', name: 'Minimalistyczny', emoji: '◯', desc: 'Jasne, jednolite tło i grafitowy akcent', theme: 'light', accent: '#475569', bg: { preset: 'grid', grid: 'none', intensity: 0, folderAlpha: 0 }, fx: 'none' },
+  { id: 'focus', name: 'Produktywny', emoji: '🎯', desc: 'Granat, delikatne kropki i błękitne zaznaczenia', theme: 'dark', accent: '#60a5fa', bg: { preset: 'spot', tint: '#2563eb', grid: 'dots', intensity: 20, folderAlpha: 0 }, fx: 'none' },
+  { id: 'amoled', name: 'AMOLED', emoji: '🌑', desc: 'Czarne tło i miętowy akcent', theme: 'black', accent: '#34d399', bg: { preset: 'grid', color: '#000000', grid: 'none', intensity: 0, folderAlpha: 0 }, fx: 'none' },
+  { id: 'glass', name: 'Glass', emoji: '💎', desc: 'Prześwitujące karty na tle zorzy', theme: 'dark', accent: '#a78bfa', bg: { preset: 'aurora', tint: '#8b5cf6', grid: 'none', intensity: 75, folderAlpha: 36 }, fx: 'none' },
   { id: 'snow', name: 'Śnieżny', desc: 'Padający śnieg i chłodny błękit', season: [11, 0, 1], theme: 'dark', accent: '#60a5fa', bg: { preset: 'dusk', tint: '#3b82f6', grid: 'none', intensity: 45 }, fx: 'snow' },
   { id: 'xmas', name: 'Święta', desc: 'Migające lampki i śnieg', season: [11], theme: 'dark', accent: '#ef4444', bg: { preset: 'spot', tint: '#16a34a', grid: 'dots', intensity: 45 }, fx: 'xmas' },
   { id: 'halloween', name: 'Halloween', desc: 'Nietoperze, pajęczyna i żar', season: [9], theme: 'black', accent: '#f97316', bg: { preset: 'orb', tint: '#ea580c', grid: 'none', intensity: 55 }, fx: 'halloween' },
@@ -27,11 +31,8 @@ export function applySpecial(id) {
   const t = SPECIAL_THEMES.find((x) => x.id === id);
   if (!t) return;
   if (!w.special) w.lookBackup = JSON.parse(JSON.stringify({ theme: w.theme, accent: w.accent, bg: w.bg, fx: w.fx }));
-  w.special = id;
-  w.theme = t.theme;
-  w.accent = t.accent;
-  w.bg = { ...w.bg, on: true, image: '', color: '', blur: 0, ...t.bg };
-  w.fx = { ...w.fx, type: t.fx };
+  preview = null;
+  Object.assign(w, specialLook(w, t));
   commit('workspaces');
 }
 
@@ -137,8 +138,33 @@ export function bgLayers(target, bg, accent, theme) {
   target.style.setProperty('--bgblur', (bg.blur || 0) + 'px');
 }
 
+function specialLook(w, t) {
+  return {
+    special: t.id, theme: t.theme, accent: t.accent,
+    bg: { ...w.bg, on: true, image: '', color: '', blur: 0, ...t.bg },
+    fx: { ...w.fx, type: t.fx },
+  };
+}
+
+// Podgląd zmienia wyłącznie warstwę wizualną. Dane zapisuje dopiero kliknięcie.
+let preview = null;
+export function endPreview() {
+  if (!preview) return;
+  preview = null;
+  applyTheme();
+}
+
+export function previewEvents(t) {
+  const start = () => {
+    preview = t;
+    applyTheme();
+  };
+  return { onMouseenter: start, onMouseleave: endPreview, onFocus: start, onBlur: endPreview };
+}
+
 export function applyTheme() {
-  const w = ws();
+  const current = ws();
+  const w = preview && current ? { ...current, ...specialLook(current, preview) } : current;
   if (!w) return;
   const root = document.documentElement;
   const theme = resolvedTheme(w);
@@ -161,6 +187,7 @@ export function applyTheme() {
   root.style.setProperty('--on-accent', lum > 0.7 ? '#111' : '#fff');
   root.style.setProperty('--folder-alpha', String(1 - (w.bg.folderAlpha || 0) / 100));
   root.classList.toggle('no-anim', !S.global.animations);
+  root.classList.toggle('folder-caps', !!S.global.folderCaps);
   root.classList.toggle('privacy', !!S.global.privacy);
 
   const bgEl = document.getElementById('bg');
