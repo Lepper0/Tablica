@@ -33,6 +33,8 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 
 ## Co nowego w 2.3
 
+- **2.3.2:** wydanie testowe aktualizatora – bez zmian w działaniu Tablicy. Jeśli widzisz tę wersję po kliknięciu „Aktualizuj”, aktualizacje działają.
+
 - **2.3.1:** Tablica sama wykrywa, że w folderze są nowsze pliki niż działająca wersja, i pokazuje przycisk „Przeładuj”. W Brave podpowiada, jak włączyć wybór folderu, a przy dostępie do GitHuba pokazuje prawdziwą przyczynę błędu zamiast milczeć.
 
 - **Aktualizacje z poziomu Tablicy** – Ustawienia → Aktualizacje: sprawdzanie nowej wersji na GitHubie, lista zmian i przycisk „Aktualizuj”, który sam podmienia pliki i przeładowuje rozszerzenie. Po aktualizacji pokazuje się okienko „Co nowego”.
