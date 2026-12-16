@@ -14,7 +14,7 @@ import {
   reminderDialog, upcomingReminders, removeReminder, tagChip,
 } from './dialogs.js';
 import { autoArrange, openFolder } from './views.js';
-import { addLane } from './lanes.js';
+import { addLane, setBoardCols } from './lanes.js';
 import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { openSettings } from './settings.js';
@@ -207,7 +207,7 @@ function viewPopover(anchor) {
         line('Zegar i data', toggle(w.board.clock, (x) => { w.board.clock = x; save(); })),
         h('div', { class: 'cm-label' }, 'Szerokość'),
         seg([{ value: 'narrow', label: 'Wąska' }, { value: 'medium', label: 'Średnia' }, { value: 'wide', label: 'Szeroka' }], w.board.width, (x) => { w.board.width = x; save(); }, { wide: true }),
-        line('Kolumny', stepper(w.board.cols, 1, 8, (x) => { w.board.cols = x; save(); }), 'Liczba kolumn tablicy'),
+        line('Kolumny', stepper(w.board.cols, 1, 8, (x) => { if (!setBoardCols(w, x)) return false; save(); }), 'Liczba kolumn tablicy'),
         line('Auto-ułożenie kolumn', h('button', { class: 'btn', onClick: () => autoArrange() }, icon('columns', 15), 'Ułóż'), 'Wszystkie foldery w kolumnach według kolejności zakładek'),
       );
     } else if (v === 'centered') {

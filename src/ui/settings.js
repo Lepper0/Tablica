@@ -12,6 +12,7 @@ import { modal, toggle, seg, stepper, slider, colorDots, row, group, toast, conf
 import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason, bgImageUrl, setBgImage } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { autoArrange } from './views.js';
+import { setBoardCols } from './lanes.js';
 import { pickRoot, placeSeg, setPlace } from './header.js';
 import { setHidden } from './itemPop.js';
 import { iconPicker, rootPicker } from './dialogs.js';
@@ -226,7 +227,7 @@ function board() {
     group('Tablica', null, [
       row('Układ tablicy', 'Kolumny: zakładki i foldery luzem w dowolnej kolumnie, każda kolumna z własną nazwą i kolorem (menu ⋯ nad kolumną). Karty folderów: każdy folder to osobna karta.', seg([{ value: 'lanes', label: 'Kolumny', icon: 'columns' }, { value: 'cards', label: 'Karty folderów', icon: 'grid' }], w.board.style || 'lanes', (v) => { w.board.style = v; saveWs(); }, { wide: true }), { stack: true, keywords: 'lanes columns cards layout' }),
       row('Styl wierszy', 'Kompaktowy mieści więcej zakładek, rozszerzony daje im więcej miejsca', seg([{ value: 'compact', label: 'Kompaktowy' }, { value: 'standard', label: 'Standardowy' }, { value: 'extended', label: 'Rozszerzony' }], w.board.rowStyle, (v) => { w.board.rowStyle = v; saveWs(); })),
-      row('Kolumny', 'Ile kolumn folderów na tablicy', stepper(w.board.cols, 1, 8, (v) => { w.board.cols = v; saveWs(); })),
+      row('Kolumny', 'Ile kolumn folderów na tablicy', stepper(w.board.cols, 1, 8, (v) => { if (!setBoardCols(w, v)) return false; saveWs(); })),
       row('Szerokość', null, seg([{ value: 'narrow', label: 'Wąska' }, { value: 'medium', label: 'Średnia' }, { value: 'wide', label: 'Szeroka' }], w.board.width, (v) => { w.board.width = v; saveWs(); })),
       row('Podpisy', 'Domena strony albo liczba elementów folderu pod tytułem', toggle(w.board.captions, (v) => { w.board.captions = v; saveWs(); })),
       row('Zegar i data', null, toggle(w.board.clock, (v) => { w.board.clock = v; saveWs(); })),
