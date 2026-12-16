@@ -143,6 +143,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 chrome.runtime.onStartup.addListener(setup);
 
-chrome.action.onClicked.addListener(() => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
-});
+/** Tablica w nowej karcie – także wtedy, gdy nową kartą jest zwykła strona przeglądarki. */
+const openBoard = () => chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html?tablica=1') });
+
+chrome.action.onClicked.addListener(openBoard);  // gdy okienko pod ikoną jest wyłączone
+chrome.commands?.onCommand.addListener((cmd) => { if (cmd === 'open-tablica') openBoard(); });

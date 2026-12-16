@@ -32,7 +32,8 @@ export const DEFAULT_GLOBAL = {
   // wsPlace / pinPlace: off | toolbar | header – ustawiane przy starcie (migracja ze starych przełączników)
   trash: { days: 7, max: 50 },
   backup: { daily: true, lastExport: 0, lastMirror: 0, mirror: false },
-  updates: { auto: true },  // codzienne sprawdzanie nowej wersji na GitHubie
+  updates: { auto: true },
+  newTabPage: 'tablica',  // tablica | browser – zwykła nowa karta (tylko Chrome)  // codzienne sprawdzanie nowej wersji na GitHubie
   tagFilter: null,
 };
 

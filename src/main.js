@@ -16,6 +16,7 @@ import { filterActive, clearSelection, itemMenu } from './ui/items.js';
 import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.js';
 import { autoMirror } from './ui/backup.js';
 import { showWhatsNew, autoCheck } from './ui/updates.js';
+import { maybeBrowserNewTab } from './lib/browser.js';
 import { openPalette, currentTargetFolder } from './ui/palette.js';
 import { arrangeItem, setHidden } from './ui/itemPop.js';
 
@@ -318,6 +319,7 @@ function checkFired() {
 
 async function init() {
   await load();
+  if (await maybeBrowserNewTab(S.global)) return;  // użytkownik woli zwykłą nową kartę (Chrome)
   await bm.refresh();
   const defaultRoot = bm.get('1') ? '1' : bm.B.root.children[0].id;
   if (!S.workspaces.length) {

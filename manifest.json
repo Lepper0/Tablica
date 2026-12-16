@@ -18,6 +18,12 @@
       "32": "icons/icon32.png"
     }
   },
+  "commands": {
+    "open-tablica": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Otwórz Tablicę"
+    }
+  },
   "permissions": [
     "bookmarks",
     "storage",

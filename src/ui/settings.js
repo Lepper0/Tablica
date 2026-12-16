@@ -21,6 +21,7 @@ import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapsho
 import { restoreWidget } from './sidebar.js';
 import { updatesSection } from './updates.js';
 import { createCodeDialog, pasteCodeDialog } from './transfer.js';
+import { canUseBrowserNewTab, boardShortcut, openShortcutSettings, isBrave } from '../lib/browser.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Wygląd', icon: 'palette', desc: 'Jak wygląda Tablica' },
@@ -344,7 +345,21 @@ function toolbar() {
 
 function general(repaint) {
   const g = S.global;
+  const shortcut = h('kbd', { class: 'kbd-lg' }, '…');
+  boardShortcut().then((s) => { shortcut.textContent = s || 'nie ustawiono'; });
   return [
+    group('Nowa karta i skrót', null, [
+      row('Strona nowej karty', canUseBrowserNewTab()
+        ? 'Zwykła karta Chrome przy każdej nowej karcie, a Tablica pod ikoną rozszerzenia albo skrótem klawiszowym'
+        : isBrave() ? 'Brave nie pozwala wrócić do swojej nowej karty, gdy rozszerzenie ją przejęło – Tablica otwiera się zawsze. Skrót poniżej działa z każdej strony.'
+          : 'Wybór zwykłej nowej karty działa tylko w Google Chrome. Skrót poniżej działa z każdej strony.',
+      seg([{ value: 'tablica', label: 'Tablica' }, { value: 'browser', label: 'Zwykła karta' }], canUseBrowserNewTab() ? g.newTabPage || 'tablica' : 'tablica',
+        (v) => { if (!canUseBrowserNewTab()) { toast('Ta przeglądarka nie pozwala na zwykłą nową kartę.'); repaint(); return; } g.newTabPage = v; saveG(); toast(v === 'browser' ? 'Od następnej nowej karty – Tablicę otworzysz ikoną albo skrótem' : 'Nowa karta to znowu Tablica', { icon: 'check' }); }),
+      { keywords: 'new tab nowa karta domyślna chrome' }),
+      row('Skrót „Otwórz Tablicę”', 'Otwiera Tablicę z dowolnej strony. Zmienisz go w ustawieniach skrótów rozszerzeń.',
+        h('div', { class: 'row-gap' }, shortcut, h('button', { class: 'btn sm', onClick: () => openShortcutSettings() }, icon('keyboard', 14), 'Zmień')),
+        { keywords: 'shortcut skrót klawisz' }),
+    ]),
     group('Zachowanie', null, [
       row('Otwieraj zakładki w nowej karcie', 'Zamiast zastępować tę kartę', toggle(g.newTab, (v) => { g.newTab = v; saveG(); })),
       row('Grupuj otwierane karty', '„Otwórz wszystkie” wkłada karty do jednej grupy', toggle(g.groupTabs, async (v) => {
@@ -508,6 +523,7 @@ function permissions(repaint) {
 /* ---------------- Skróty i pomoc ---------------- */
 
 export const SHORTCUTS = [
+  ['Alt + Shift + K', 'Otwórz Tablicę z dowolnej strony (do zmiany w ustawieniach skrótów rozszerzeń)'],
   ['Ctrl/⌘ + K', 'Paleta poleceń – szukaj wszędzie: zakładki, foldery, akcje, ustawienia'],
   ['F lub /', 'Szukaj na tablicy'],
   ['Enter (w wyszukiwarce)', 'Otwórz pierwszy wynik; bez wyników – szukaj w sieci'],

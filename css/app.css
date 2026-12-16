@@ -1452,3 +1452,6 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 .tx-stats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .tx-preview { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--hover); font-size: 13px; }
 .tx-preview ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* 2.5 */
+.kbd-lg { font-size: 12px; padding: 3px 8px; }
