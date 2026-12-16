@@ -31,7 +31,7 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
-## Dopasowanie interfejsu
+## Co nowego w 2.7.0 – dopasowanie interfejsu
 
 - W **Ustawienia → Pasek i nagłówek** wybierz ikony widoczne na górze. Pozostałe polecenia otworzysz przez **⋯**. Możesz też umieścić pasek narzędzi pod widżetami albo włączyć automatyczne ukrywanie.
 - W wąskim oknie **B** wysuwa panel nad zakładkami, a **Esc** go zamyka. Po poszerzeniu okna wraca poprzedni układ. Liczba kolumn na ekranie zależy od miejsca po odjęciu panelu. Zapisany układ pozostaje bez zmian.
