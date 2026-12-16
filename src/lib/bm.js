@@ -1,10 +1,15 @@
 // Zakładki przeglądarki: pamięć podręczna drzewa, operacje, kosz, otwieranie.
 
-import { S, commit, save } from './store.js';
+import { S, commit, save, ws } from './store.js';
 import { uid, cleanUrl, shortenTitle, urlKey } from './util.js';
 import { markAnim, markAnims } from '../app.js';
 
 export const B = { root: null, nodes: new Map(), parent: new Map() };
+
+/** Wirtualny folder główny: kilka wybranych folderów naraz (każdy jako osobna sekcja tablicy). */
+export const ALL = 'all';
+let treeVer = 0;
+let allCache = { key: '', node: null };
 
 const subs = new Set();
 export const onTreeChange = (fn) => subs.add(fn);
@@ -18,6 +23,61 @@ export async function refresh() {
     for (const c of n.children || []) walk(c);
   })(root);
   B.root = root;
+  treeVer++;
+}
+
+/** Foldery-sekcje przestrzeni z wieloma folderami (domyślnie: niepuste foldery najwyższego poziomu). */
+export function groupsOf(w = ws()) {
+  const g = (w?.groups || []).filter((id) => B.nodes.get(id) && !B.nodes.get(id).url);
+  if (g.length) return g;
+  return (B.root?.children || []).filter((c) => c.id === '1' || (c.children || []).length).map((c) => c.id);
+}
+
+function allNode() {
+  if (!B.root) return undefined;
+  const groups = groupsOf();
+  const key = treeVer + '|' + groups.join(',');
+  if (allCache.key !== key) {
+    allCache = { key, node: {
+      id: ALL,
+      virtualRoot: true,
+      get title() { return groups.map((id) => folderTitle(B.nodes.get(id))).join(' + '); },
+      children: groups.flatMap((id) => B.nodes.get(id).children || []),
+    } };
+  }
+  return allCache.node;
+}
+
+/** Prawdziwy folder, do którego trafia coś zapisane w wirtualnym folderze (pierwsza sekcja). */
+export function realFolder(id) {
+  if (id !== ALL) return id;
+  return groupsOf()[0] || (get('1') ? '1' : B.root.children[0].id);
+}
+
+/** Zamienia (folder, pozycja) z „Wszystkich zakładek” na prawdziwy folder i pozycję w nim. */
+function resolveTarget(parentId, index) {
+  if (parentId !== ALL) return { parentId, index };
+  const at = index != null ? get(ALL).children[index] : null;
+  return at ? { parentId: at.parentId, index: at.index } : { parentId: realFolder(ALL), index: undefined };
+}
+
+/** Czy folder parentId to „poziom główny” tablicy (dla ALL: każdy z wybranych folderów). */
+export function inRoot(parentId, rootId) {
+  if (rootId === ALL) return groupsOf().includes(parentId);
+  return parentId === rootId;
+}
+
+/** Ścieżka do elementu liczona od folderu głównego (bez niego); null, gdy element leży poza nim. */
+export function relPath(id, rootId) {
+  const path = pathTo(id);
+  if (rootId === ALL) {
+    const gs = groupsOf();
+    let gi = -1;
+    path.forEach((n, i) => { if (gs.includes(n.id)) gi = i; });
+    return gi >= 0 ? path.slice(gi + 1) : null;
+  }
+  const ri = path.findIndex((n) => n.id === rootId);
+  return ri >= 0 ? path.slice(ri + 1) : null;
 }
 
 let t;
@@ -47,9 +107,9 @@ if (globalThis.chrome?.bookmarks) {
   }
 }
 
-export const get = (id) => B.nodes.get(id);
+export const get = (id) => (id === ALL ? allNode() : B.nodes.get(id));
 export const isFolder = (n) => n && !n.url;
-export const isRootLevel = (n) => !n || n.id === '0' || n.parentId === '0' || n.unmodifiable;
+export const isRootLevel = (n) => !n || n.id === '0' || n.id === ALL || n.parentId === '0' || n.unmodifiable;
 
 export function children(id) {
   return get(id)?.children || [];
@@ -114,12 +174,14 @@ export async function createBookmark({ parentId, title, url, index }, { applyTid
     if (S.global.tidy.saveClean) url = cleanUrl(url);
     if (S.global.tidy.saveShorten) title = shortenTitle(title, url);
   }
+  ({ parentId, index } = resolveTarget(parentId, index));
   const n = await chrome.bookmarks.create({ parentId, title: title || url, url, ...(index != null ? { index } : {}) });
   markAnim('flash:' + n.id);
   return n;
 }
 
 export async function createFolder(parentId, title, index) {
+  ({ parentId, index } = resolveTarget(parentId, index));
   const n = await chrome.bookmarks.create({ parentId, title, ...(index != null ? { index } : {}) });
   markAnim('flash:' + n.id);
   return n;
@@ -134,6 +196,7 @@ export function update(id, changes) {
  * Kolejne elementy trafiają tuż za poprzednim.
  */
 export async function moveMany(ids, { parentId, index }) {
+  ({ parentId, index } = resolveTarget(parentId, index));
   ids = ids.filter((id) => id !== parentId && !isInside(parentId, id) && !isRootLevel(get(id)));
   if (!ids.length) return;
   markAnims('flash:', ids);

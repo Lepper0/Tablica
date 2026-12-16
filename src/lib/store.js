@@ -64,6 +64,9 @@ export const WS_DEFAULTS = {
   content: { favorites: true, recent: false, mostVisited: false, empty: false },
   layout: null,           // [[klucz sekcji, ...], ...] – rozkład kart folderów (styl „karty”)
   lanes: null,            // [{ id, name, icon, color, items: [id zakładki/folderu lub klucz wirtualny] }] – styl „kolumny”
+  groups: null,           // przy rootId 'all': wybrane foldery – każdy to osobna sekcja tablicy
+  groupCols: null,        // liczba kolumn ostatnio zastosowana do sekcji
+  rootLayouts: {},        // id folderu głównego -> { lanes, layout } – zapamiętany układ innych folderów głównych
   collapsed: {},          // klucz sekcji -> true
   openSubs: {},           // id podfolderu -> true (rozwinięty w kolumnie)
   widgets: null,
@@ -76,6 +79,26 @@ export function defaultWidgets() {
     { id: uid(), type: 'reminders' },
     { id: uid(), type: 'notes', title: 'Notatki', text: '' },
   ];
+}
+
+/** Zmienia folder główny przestrzeni, zapamiętując układ kolumn starego i przywracając układ nowego. */
+export function setRoot(w, id) {
+  if (!id || w.rootId === id) return;
+  w.rootLayouts ||= {};
+  w.rootLayouts[w.rootId] = { lanes: w.lanes || null, layout: w.layout || null };
+  const saved = w.rootLayouts[id] || {};
+  w.lanes = saved.lanes || null;
+  w.layout = saved.layout || null;
+  delete w.rootLayouts[id];
+  w.rootId = id;
+}
+
+/** Ustawia jeden folder główny albo kilka (wtedy każdy jest osobną sekcją tablicy). */
+export function setRoots(w, ids) {
+  if (!ids?.length) return;
+  if (ids.length === 1) return setRoot(w, ids[0]);
+  setRoot(w, 'all');
+  w.groups = [...ids];
 }
 
 export function makeWs(over = {}) {

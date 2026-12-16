@@ -54,32 +54,17 @@ function wantedVirtual(w) {
   };
 }
 
-/** Pilnuje, żeby układ zgadzał się z zakładkami: usuwa zniknięte, dokłada nowe obok sąsiadów. */
-export function reconcileLanes(w) {
-  const root = bm.get(w.rootId);
-  if (!root) return [];
-  const kids = (root.children || []).map((c) => c.id);
-  const vOn = wantedVirtual(w);
-  const want = new Set(kids);
-  for (const k of VKEYS) if (vOn[k]) want.add(k);
-  const n = Math.max(1, Math.min(8, w.board.cols || 4));
-  let lanes = Array.isArray(w.lanes) && w.lanes.length ? w.lanes : null;
+/** Czyści kolumny z elementów, których już nie ma, i dokłada nowe obok sąsiadów z przeglądarki. */
+function fitLanes(lanes, kids, want, virt, seen, w) {
   let changed = false;
-
-  if (!lanes) {
-    lanes = Array.from({ length: n }, newLane);
-    distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...kids], w);
-    changed = true;
-  }
-  const seen = new Set();
   for (const l of lanes) {
     l.items ||= [];
     const before = l.items.length;
     l.items = l.items.filter((id) => want.has(id) && !seen.has(id) && seen.add(id));
     if (l.items.length !== before) changed = true;
   }
-  for (const k of VKEYS) {
-    if (want.has(k) && !seen.has(k)) {
+  for (const k of virt) {
+    if (!seen.has(k)) {
       lanes[0].items.unshift(k);
       seen.add(k);
       changed = true;
@@ -108,15 +93,49 @@ export function reconcileLanes(w) {
     seen.add(id);
     changed = true;
   });
-  // liczba kolumn = ustawienie „Kolumny”
+  return changed;
+}
+
+/** Dopasowuje liczbę kolumn do n (nadmiarowe kolumny oddają zawartość ostatniej). */
+function fitCount(lanes, n, make) {
   if (lanes.length < n) {
-    while (lanes.length < n) lanes.push(newLane());
-    changed = true;
-  } else if (lanes.length > n) {
+    while (lanes.length < n) lanes.push(make());
+    return true;
+  }
+  if (lanes.length > n) {
     const extra = lanes.splice(n);
     for (const l of extra) lanes[n - 1].items.push(...l.items);
+    return true;
+  }
+  return false;
+}
+
+/** Sekcje tablicy (id folderów), gdy przestrzeń pokazuje kilka folderów naraz; inaczej null. */
+export const laneGroups = (w = ws()) => (w.rootId === bm.ALL ? bm.groupsOf(w) : null);
+
+/** Prawdziwy folder, do którego należą elementy kolumny. */
+export const laneHome = (lane, w = ws()) => lane?.group || w.rootId;
+
+/** Pilnuje, żeby układ zgadzał się z zakładkami: usuwa zniknięte, dokłada nowe obok sąsiadów. */
+export function reconcileLanes(w) {
+  const groups = laneGroups(w);
+  if (groups) return reconcileGrouped(w, groups);
+  const root = bm.get(w.rootId);
+  if (!root) return [];
+  const kids = (root.children || []).map((c) => c.id);
+  const vOn = wantedVirtual(w);
+  const virt = VKEYS.filter((k) => vOn[k]);
+  const want = new Set([...kids, ...virt]);
+  const n = Math.max(1, Math.min(8, w.board.cols || 4));
+  let lanes = Array.isArray(w.lanes) && w.lanes.length && !w.lanes.some((l) => l.group) ? w.lanes : null;
+  let changed = false;
+  if (!lanes) {
+    lanes = Array.from({ length: n }, newLane);
+    distribute(lanes, [...virt, ...kids], w);
     changed = true;
   }
+  changed = fitLanes(lanes, kids, want, virt, new Set(), w) || changed;
+  changed = fitCount(lanes, n, newLane) || changed; // liczba kolumn = ustawienie „Kolumny”
   if (changed) {
     w.lanes = lanes;
     commit('workspaces', { render: false });
@@ -124,11 +143,61 @@ export function reconcileLanes(w) {
   return lanes;
 }
 
+/** Kilka folderów naraz: każdy folder ma własne kolumny (lane.group = id folderu), ułożone sekcja po sekcji. */
+function reconcileGrouped(w, groups) {
+  const n = Math.max(1, Math.min(8, w.board.cols || 4));
+  const vOn = wantedVirtual(w);
+  let lanes = Array.isArray(w.lanes) ? w.lanes : [];
+  let changed = false;
+  if (lanes.some((l) => !l.group)) { lanes = []; changed = true; }
+  const colsChanged = w.groupCols !== n;
+  // układ odznaczonych sekcji czeka w schowku, żeby wrócił po ponownym zaznaczeniu folderu
+  w.groupStash ||= {};
+  for (const l of lanes) {
+    if (groups.includes(l.group)) continue;
+    if (!w.groupStash[l.group] || !w.groupStash[l.group].includes(l)) w.groupStash[l.group] = lanes.filter((x) => x.group === l.group);
+    changed = true;
+  }
+  const seen = new Set();
+  const out = [];
+  groups.forEach((g, gi) => {
+    const kids = (bm.get(g)?.children || []).map((c) => c.id);
+    const virt = gi === 0 ? VKEYS.filter((k) => vOn[k]) : [];
+    const want = new Set([...kids, ...virt]);
+    const make = () => ({ ...newLane(), group: g });
+    let gl = lanes.filter((l) => l.group === g);
+    if (!gl.length && w.groupStash[g]?.length) {
+      gl = w.groupStash[g];
+      changed = true;
+    }
+    delete w.groupStash[g];
+    if (!gl.length) {
+      gl = Array.from({ length: n }, make);
+      distribute(gl, [...virt, ...kids], w);
+      changed = true;
+    }
+    changed = fitLanes(gl, kids, want, virt, seen, w) || changed;
+    if (colsChanged) fitCount(gl, n, make);
+    out.push(...gl);
+  });
+  if (colsChanged) { w.groupCols = n; changed = true; }
+  if (out.length !== lanes.length || out.some((l, i) => l !== lanes[i])) changed = true;
+  if (changed) {
+    w.lanes = out;
+    commit('workspaces', { render: false });
+  }
+  return out;
+}
+
 export function autoArrangeLanes(w) {
-  const root = bm.get(w.rootId);
   const lanes = reconcileLanes(w);
   const vOn = wantedVirtual(w);
-  distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...(root?.children || []).map((c) => c.id)], w);
+  const groups = laneGroups(w);
+  if (groups) {
+    groups.forEach((g, gi) => distribute(lanes.filter((l) => l.group === g), [...(gi === 0 ? VKEYS.filter((k) => vOn[k]) : []), ...(bm.get(g)?.children || []).map((c) => c.id)], w));
+  } else {
+    distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...(bm.get(w.rootId)?.children || []).map((c) => c.id)], w);
+  }
   w.lanes = lanes;
   commit('workspaces');
   toast('Ułożono kolumny według kolejności zakładek', { icon: 'columns' });
@@ -146,9 +215,7 @@ export function laneOf(id, w = ws()) {
 
 /** Kolumna, w której stoi element albo jego folder nadrzędny (dla zakładek w folderach). */
 export function topLaneOf(id, w = ws()) {
-  const path = bm.pathTo(id);
-  const ri = path.findIndex((n) => n.id === w.rootId);
-  const top = ri >= 0 ? path[ri + 1] : null;
+  const top = bm.relPath(id, w.rootId)?.[0];
   return top ? laneOf(top.id, w) : null;
 }
 
@@ -172,11 +239,12 @@ export async function placeInLane(ids, li, pos = Infinity, { silent = false } = 
   for (const l of lanes) l.items = l.items.filter((x) => !ids.includes(x));
   target.items.splice(p, 0, ...ids);
   w.lanes = lanes;
-  const outside = orig.filter((o) => o.parentId !== w.rootId).map((o) => o.id);
+  const home = laneHome(target, w);
+  const outside = orig.filter((o) => o.parentId !== home).map((o) => o.id);
   markAnims('flash:', ids);
   if (outside.length) {
     commit('workspaces', { render: false });
-    await bm.moveMany(outside, { parentId: w.rootId });
+    await bm.moveMany(outside, { parentId: home });
   } else {
     commit('workspaces');
   }
@@ -185,14 +253,14 @@ export async function placeInLane(ids, li, pos = Infinity, { silent = false } = 
     commit('workspaces', { render: false });
     await bm.batch(async () => {
       for (const o of [...orig].sort((a, b) => a.index - b.index)) {
-        if (o.parentId === w.rootId || !bm.get(o.parentId)) continue;
+        if (o.parentId === home || !bm.get(o.parentId)) continue;
         try { await chrome.bookmarks.move(o.id, { parentId: o.parentId, index: o.index }); } catch { /* zniknęło */ }
       }
     });
     markAnims('flash:', ids);
     commit('workspaces');
   });
-  if (!silent && outside.length) toast(`Wyjęto z folderu do kolumny ${li + 1}`, { icon: 'move', action: undo, timeout: 4000 });
+  if (!silent && outside.length) toast(target.group ? `Przeniesiono do „${bm.folderTitle(bm.get(home))}”` : `Wyjęto z folderu do kolumny ${li + 1}`, { icon: 'move', action: undo, timeout: 4000 });
   return undo;
 }
 
@@ -244,6 +312,8 @@ export async function laneArrange(id, dir, w = ws()) {
 
 export function renderLanes(w) {
   const lanes = reconcileLanes(w);
+  const groups = laneGroups(w);
+  if (groups) return renderGroups(w, lanes, groups);
   const root = bm.get(w.rootId);
   if (!root) return emptyState(w);
   const filter = filterActive();
@@ -257,6 +327,53 @@ export function renderLanes(w) {
   if (filter && !any) return emptySearch();
   if (!filter && !(root.children || []).length && !lanes.some((l) => l.items.length)) return emptyState(w);
   return grid;
+}
+
+/** Kilka folderów naraz: każdy z nagłówkiem i własnymi kolumnami, jeden pod drugim. */
+function renderGroups(w, lanes, groups) {
+  const filter = filterActive();
+  let any = false;
+  const sections = groups.map((g) => {
+    const node = bm.get(g);
+    if (!node) return null;
+    const key = 'grp:' + g;
+    const collapsed = !!w.collapsed[key] && !filter;
+    const idx = lanes.map((_, i) => i).filter((i) => lanes[i].group === g);
+    const toggle = () => {
+      if (w.collapsed[key]) delete w.collapsed[key];
+      else w.collapsed[key] = true;
+      commit('workspaces');
+    };
+    const meta = getMeta(g);
+    const head = h('div', {
+      class: ['lane-group-head', collapsed && 'collapsed'],
+      tabindex: 0,
+      'data-drop': 'folder',
+      'data-folder-id': g,
+      'data-tip': collapsed ? 'Rozwiń sekcję' : 'Zwiń sekcję',
+      onClick: toggle,
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } },
+    },
+    meta.icon ? nodeIcon(node, 16) : icon('folder', 16, 'folder-ico'),
+    h('span', { class: 'lg-title' }, bm.folderTitle(node)),
+    h('span', { class: 'count' }, String(bm.countIn(node))),
+    icon('chevronDown', 15, 'lf-chev'));
+    let grid = null;
+    if (!collapsed) {
+      let hit = false;
+      grid = h('div', { class: ['lanes', S.global.showHidden && 'show-hidden'], style: { '--cols': idx.length } },
+        idx.map((li) => {
+          const v = laneView(w, lanes[li], li, lanes.length);
+          if (v.querySelector('.row, .lane-folder')) hit = true;
+          return v;
+        }));
+      if (filter && !hit) return null;
+      any ||= hit;
+    } else if (filter) return null;
+    return h('section', { class: 'lane-group', 'data-group': g }, head, grid);
+  });
+  if (filter && !any) return emptySearch();
+  return h('div', { class: 'lane-groups' }, sections);
 }
 
 function sortedItems(w, items) {
@@ -439,6 +556,8 @@ export function laneMenu(li, anchor) {
   }, lane.icon && !lane.icon.startsWith('data:') ? h('span', { class: 'emoji', style: { fontSize: '18px' } }, lane.icon) : icon('smile', 18));
 
   const realIds = lane.items.filter((x) => !isV(x) && bm.get(x));
+  const sameGroup = (i) => lanes[i] && lanes[i].group === lane.group;
+  const groupCount = lanes.filter((l) => l.group === lane.group).length;
   const urls = realIds.flatMap((id) => { const n = bm.get(id); return n.url ? [n.url] : bm.bookmarksIn(n).map((b) => b.url); });
 
   const box = h('div', { class: 'col-menu lane-menu' },
@@ -447,8 +566,8 @@ export function laneMenu(li, anchor) {
     h('div', { class: 'cm-label' }, 'Zarządzaj'),
     h('div', { class: 'cm-grid' },
       h('button', { class: 'btn', disabled: !urls.length, onClick: async () => { p.close(); await bm.openMany(urls, { title: lane.name || 'Kolumna ' + (li + 1) }); } }, icon('external', 15), 'Otwórz wszystkie'),
-      h('button', { class: 'btn', onClick: async () => { p.close(); const f = await newFolderDialog(w.rootId); if (f && f.parentId === w.rootId) placeInLane([f.id], li, Infinity, { silent: true }); } }, icon('folderPlus', 15), 'Nowy folder'),
-      h('button', { class: 'btn', onClick: async () => { p.close(); const n = await newBookmarkDialog(w.rootId); if (n && n.parentId === w.rootId) placeInLane([n.id], li, Infinity, { silent: true }); } }, icon('bookmarkPlus', 15), 'Nowa zakładka')),
+      h('button', { class: 'btn', onClick: async () => { p.close(); const f = await newFolderDialog(laneHome(lane, w)); if (f && f.parentId === laneHome(lane, w)) placeInLane([f.id], li, Infinity, { silent: true }); } }, icon('folderPlus', 15), 'Nowy folder'),
+      h('button', { class: 'btn', onClick: async () => { p.close(); const n = await newBookmarkDialog(laneHome(lane, w)); if (n && n.parentId === laneHome(lane, w)) placeInLane([n.id], li, Infinity, { silent: true }); } }, icon('bookmarkPlus', 15), 'Nowa zakładka')),
     h('div', { class: 'cm-sep' }),
     h('div', { class: 'cm-label' }, 'Kolor kolumny'),
     colorDots(FOLDER_COLORS, lane.color || '', (c) => { lane.color = c || ''; commit('workspaces'); }, { none: true, custom: true }),
@@ -456,18 +575,18 @@ export function laneMenu(li, anchor) {
     h('div', { class: 'cm-cols' },
       h('div', null, h('div', { class: 'cm-label' }, 'Ułóż'),
         h('div', { class: 'seg' },
-          h('button', { class: 'seg-btn', disabled: li === 0, 'data-tip': 'Przesuń kolumnę w lewo', onClick: () => { saveName(); p.close(); moveLane(li, li - 1); } }, icon('chevronLeft', 15)),
-          h('button', { class: 'seg-btn', disabled: li === lanes.length - 1, 'data-tip': 'Przesuń kolumnę w prawo', onClick: () => { saveName(); p.close(); moveLane(li, li + 1); } }, icon('chevronRight', 15)))),
+          h('button', { class: 'seg-btn', disabled: !sameGroup(li - 1), 'data-tip': 'Przesuń kolumnę w lewo', onClick: () => { saveName(); p.close(); moveLane(li, li - 1); } }, icon('chevronLeft', 15)),
+          h('button', { class: 'seg-btn', disabled: !sameGroup(li + 1), 'data-tip': 'Przesuń kolumnę w prawo', onClick: () => { saveName(); p.close(); moveLane(li, li + 1); } }, icon('chevronRight', 15)))),
       h('div', null, h('div', { class: 'cm-label' }, 'Dodaj kolumnę'),
         h('div', { class: 'seg' },
-          h('button', { class: 'seg-btn', disabled: lanes.length >= 8, onClick: () => { saveName(); p.close(); addLane(li); } }, icon('plus', 14), 'Lewo'),
-          h('button', { class: 'seg-btn', disabled: lanes.length >= 8, onClick: () => { saveName(); p.close(); addLane(li + 1); } }, icon('plus', 14), 'Prawo')))),
+          h('button', { class: 'seg-btn', disabled: groupCount >= 8, onClick: () => { saveName(); p.close(); addLane(li, lane.group); } }, icon('plus', 14), 'Lewo'),
+          h('button', { class: 'seg-btn', disabled: groupCount >= 8, onClick: () => { saveName(); p.close(); addLane(li + 1, lane.group); } }, icon('plus', 14), 'Prawo')))),
     h('div', { class: 'ip-foot lane-foot' },
-      h('button', { class: 'btn danger wide', disabled: lanes.length <= 1, onClick: () => { saveName(); p.close(); deleteLane(li); } },
+      h('button', { class: 'btn danger wide', disabled: groupCount <= 1, onClick: () => { saveName(); p.close(); deleteLane(li); } },
         icon('trash', 16), h('span', { class: 'grow', style: { textAlign: 'left' } }, 'Usuń kolumnę'), h('kbd', null, 'Del'))));
   box.addEventListener('keydown', (e) => {
     if (/INPUT/.test(e.target.tagName)) return;
-    if (e.key === 'Delete' && lanes.length > 1) { e.preventDefault(); e.stopPropagation(); p.close(); deleteLane(li); }
+    if (e.key === 'Delete' && groupCount > 1) { e.preventDefault(); e.stopPropagation(); p.close(); deleteLane(li); }
   });
   p = popover(anchor, box, { placement: 'bottom-center', onClose: saveName });
   return p;
@@ -476,7 +595,7 @@ export function laneMenu(li, anchor) {
 export function moveLane(from, to) {
   const w = ws();
   const lanes = reconcileLanes(w);
-  if (to < 0 || to >= lanes.length || from === to) return;
+  if (to < 0 || to >= lanes.length || from === to || lanes[from].group !== lanes[to].group) return;
   const [l] = lanes.splice(from, 1);
   lanes.splice(to, 0, l);
   w.lanes = lanes;
@@ -484,14 +603,16 @@ export function moveLane(from, to) {
   commit('workspaces');
 }
 
-export function addLane(at) {
+export function addLane(at, group) {
   const w = ws();
   const lanes = reconcileLanes(w);
-  if (lanes.length >= 8) return toast('Maksymalnie 8 kolumn.');
+  if (group === undefined) group = (lanes[at - 1] || lanes[at])?.group;
+  if (lanes.filter((x) => x.group === group).length >= 8) return toast('Maksymalnie 8 kolumn.');
   const l = newLane();
+  if (group) l.group = group;
   lanes.splice(at, 0, l);
   w.lanes = lanes;
-  w.board.cols = lanes.length;
+  if (!group) w.board.cols = lanes.length;
   markAnim('lane:' + l.id);
   commit('workspaces');
 }
@@ -501,26 +622,28 @@ export function deleteLane(li) {
   const w = ws();
   const lanes = reconcileLanes(w);
   const lane = lanes[li];
-  if (!lane || lanes.length <= 1) return;
+  const same = lanes.map((_, i) => i).filter((i) => lanes[i].group === lane?.group);
+  if (!lane || same.length <= 1) return;
   const before = JSON.parse(JSON.stringify(lanes));
   const beforeCols = w.board.cols;
   const restore = () => { w.lanes = before; w.board.cols = beforeCols; commit('workspaces'); };
   const drop = () => {
     lanes.splice(li, 1);
     w.lanes = lanes;
-    w.board.cols = lanes.length;
+    if (!lane.group) w.board.cols = lanes.length;
   };
   const real = lane.items.filter((x) => !isV(x) && bm.get(x));
+  // indeks sąsiedniej kolumny z tej samej sekcji – już po usunięciu kolumny li
+  const neighbourAfterDrop = () => { const nb = same[same.indexOf(li) - 1] ?? same[same.indexOf(li) + 1]; return nb > li ? nb - 1 : nb; };
   const label = lane.name ? `„${lane.name}”` : `nr ${li + 1}`;
   if (!real.length) {
     const virt = lane.items.filter(isV);
     drop();
-    if (virt.length) lanes[Math.max(0, li - 1)].items.push(...virt);
+    if (virt.length) lanes[neighbourAfterDrop()].items.push(...virt);
     commit('workspaces');
     toast(`Usunięto kolumnę ${label}`, { icon: 'trash', action: undoable('usunięcie kolumny', restore) });
     return;
   }
-  const neighbour = li > 0 ? li - 1 : 1;
   const count = real.reduce((a, id) => a + (bm.get(id).url ? 1 : 1 + bm.countIn(bm.get(id))), 0);
   const m = modal({
     title: `Usunąć kolumnę ${label}?`,
@@ -532,7 +655,7 @@ export function deleteLane(li) {
         m.close();
         const items = lane.items;
         drop();
-        const target = lanes[neighbour > li ? li : neighbour];
+        const target = lanes[neighbourAfterDrop()];
         target.items.push(...items);
         markAnims('flash:', items);
         commit('workspaces');
@@ -542,7 +665,7 @@ export function deleteLane(li) {
         m.close();
         const virt = lane.items.filter(isV);
         drop();
-        if (virt.length) lanes[Math.max(0, li - 1)].items.push(...virt);
+        if (virt.length) lanes[neighbourAfterDrop()].items.push(...virt);
         commit('workspaces');
         await deleteWithUndo(real);
       } }, icon('trash', 15), 'Usuń z zawartością'),

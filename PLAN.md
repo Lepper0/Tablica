@@ -135,7 +135,16 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 14.6 Nowe zakładki stają obok sąsiada; Ulubione/Ostatnie/Najczęstsze jako bloki w kolumnach
 - [x] 14.7 Przełącznik „Kolumny / Karty folderów” w Widoku i w Ustawieniach
 
+## Faza 15 – Kilka folderów na tablicy (wersja 2.1, zrobione)
+
+- [x] 15.1 Wybór folderów ptaszkami (Widok / Ustawienia → Zawartość / nowa przestrzeń): jeden folder albo kilka
+- [x] 15.2 Kilka folderów = sekcje jedna pod drugą: nagłówek z licznikiem, zwijanie, własne kolumny w każdej sekcji
+- [x] 15.3 Przeciąganie i Alt+strzałki między sekcjami przenoszą zakładkę do folderu sekcji (z cofnięciem); w sekcji – tylko układ
+- [x] 15.4 Dodawanie/usuwanie/przesuwanie kolumn w obrębie sekcji; „Kolumny” ustawia liczbę kolumn każdej sekcji
+- [x] 15.5 Wyszukiwanie chowa sekcje bez wyników; nowe zakładki bez wskazanego miejsca trafiają do pierwszej sekcji
+
 ## Poprawki
 
+- [x] Zmiana folderu głównego nie gubi układu kolumn – każdy folder (i każda sekcja) ma zapamiętany własny układ
 - [x] Kolor zakładki: całe tło kafelka w kolorze (półprzezroczyste, czytelne) zamiast paska z boku
 - [x] Zawieszanie przy zmianie motywu: karta ignoruje teraz echo własnych zapisów (wcześniej spóźnione echo cofało zmiany i „odpinało” otwarte okienka); obrazki tła trzymane osobno, więc zapisy są szybkie; bez rozmycia pod każdym kafelkiem
