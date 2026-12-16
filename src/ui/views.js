@@ -410,9 +410,8 @@ function crumbs(w, cur) {
   if (VIRTUAL[cur]) {
     list.push(bm.get(w.rootId));
   } else {
-    const path = bm.pathTo(cur);
-    const ri = path.findIndex((n) => n.id === w.rootId);
-    list.push(...(ri >= 0 ? path.slice(ri) : path));
+    const rel = cur === w.rootId ? [] : bm.relPath(cur, w.rootId);
+    list.push(...(rel ? [bm.get(w.rootId), ...rel] : bm.pathTo(cur)));
   }
   const out = [];
   list.forEach((n, i) => {
@@ -482,7 +481,7 @@ export function renderGallery(w, mode) {
   // pozostałe główne foldery przeglądarki pod kreską (np. „Inne zakładki”)
   let others = null;
   if (atRoot && mode === 'gallery') {
-    const extra = (bm.B.root.children || []).filter((r) => r.id !== w.rootId && !bm.isInside(w.rootId, r.id) && bm.countIn(r) > 0);
+    const extra = w.rootId === bm.ALL ? [] : (bm.B.root.children || []).filter((r) => r.id !== w.rootId && !bm.isInside(w.rootId, r.id) && bm.countIn(r) > 0);
     if (extra.length) others = [h('div', { class: 'gal-divider' }), h('div', { class: ['gal-grid', list && 'list', 'fixed'], style: gridStyle }, extra.map(make))];
   }
 

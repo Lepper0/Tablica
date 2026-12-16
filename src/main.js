@@ -1,7 +1,7 @@
 // Start aplikacji, główne renderowanie, animacja wejścia, klawiatura i wklejanie linków.
 
 import { h } from './lib/dom.js';
-import { S, load, save, ws, commit, makeWs, subscribe } from './lib/store.js';
+import { S, load, save, ws, commit, makeWs, setRoot, subscribe } from './lib/store.js';
 import * as bm from './lib/bm.js';
 import { debounce, beep, plural, domain } from './lib/util.js';
 import { ui, setRenderer, rerender, animsOn, undoLast } from './app.js';
@@ -74,7 +74,7 @@ function applyEnter(stage) {
   if (!animsOn()) return;
   const elapsed = performance.now() - ui.sceneAt;
   if (elapsed > 1400) return;
-  const els = [...stage.querySelectorAll('.big-clock, .gal-head, .section, .card, .tile, .empty-state, .lane-head, .lane-body > .lane-item, .lane-block, .lane-empty')];
+  const els = [...stage.querySelectorAll('.big-clock, .gal-head, .section, .card, .tile, .empty-state, .lane-head, .lane-group-head, .lane-body > .lane-item, .lane-block, .lane-empty')];
   const pos = els.map((el) => {
     const r = el.getBoundingClientRect();
     return { el, top: Math.round(r.top / 40), left: r.left };
@@ -324,7 +324,7 @@ async function init() {
     S.global.activeWs = S.workspaces[0].id;
     await save('workspaces', 'global');
   }
-  for (const w of S.workspaces) if (!bm.get(w.rootId)) { w.rootId = defaultRoot; w.layout = null; }
+  for (const w of S.workspaces) if (!bm.get(w.rootId)) setRoot(w, defaultRoot);
   for (const r of S.reminders) if (r.firedAt) seenFired.add(r.id + r.firedAt);
   bm.enforceTrashLimits();
   // migracja: obrazki tła wyjęte z ustawień przestrzeni do osobnego magazynu (szybsze zapisy)

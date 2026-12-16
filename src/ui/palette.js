@@ -21,7 +21,7 @@ import { exportBackup, exportBookmarksHtml } from './backup.js';
 export function currentTargetFolder() {
   const w = ws();
   const f = ui.folder[w.id];
-  return w.view !== 'board' && f && bm.get(f) ? f : w.rootId;
+  return bm.realFolder(w.view !== 'board' && f && bm.get(f) ? f : w.rootId);
 }
 
 /* ---------------- Dopasowanie rozmyte ---------------- */
@@ -342,12 +342,11 @@ function reveal(node) {
   const folderId = node.url ? node.parentId : node.id;
   if (w.view === 'board') {
     // kolumna tablicy: rozwiń zwinięte sekcje i podfoldery na ścieżce
-    const path = bm.pathTo(folderId);
-    const ri = path.findIndex((n) => n.id === w.rootId);
-    if (ri >= 0) {
-      const sec = path[ri + 1];
+    const rel = bm.relPath(folderId, w.rootId);
+    if (rel) {
+      const sec = rel[0];
       if (sec) delete w.collapsed[sec.id];
-      for (const n of path.slice(ri + 2)) w.openSubs[n.id] = true;
+      for (const n of rel.slice(1)) w.openSubs[n.id] = true;
       commit('workspaces');
     } else {
       w.view = 'gallery';

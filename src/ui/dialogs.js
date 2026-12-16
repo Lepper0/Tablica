@@ -11,6 +11,7 @@ import { undoable, markAnims } from '../app.js';
 /* ---------------- Zakładki i foldery ---------------- */
 
 export async function newBookmarkDialog(parentId, preset = {}) {
+  parentId = bm.realFolder(parentId);
   const v = await formDialog({
     title: 'Nowa zakładka',
     fields: [
@@ -29,6 +30,7 @@ export async function newBookmarkDialog(parentId, preset = {}) {
 }
 
 export async function newFolderDialog(parentId, { index, title = 'Nowy folder' } = {}) {
+  parentId = bm.realFolder(parentId);
   const v = await formDialog({
     title,
     fields: [
@@ -113,6 +115,66 @@ export function folderPicker({ title = 'Wybierz folder', exclude = [], current, 
       ],
       onClose: () => { if (!done) resolve(null); },
     });
+  });
+}
+
+/**
+ * Wybór folderów pokazywanych na tablicy: jeden albo kilka (ptaszki).
+ * Kilka folderów = każdy jako osobna sekcja z własnymi kolumnami. Zwraca tablicę id w kolejności drzewa albo null.
+ */
+export function rootPicker({ title = 'Foldery na tablicy', current = [], ok = 'Pokaż' } = {}) {
+  return new Promise((resolve) => {
+    const picked = new Set(current);
+    let done = false;
+    const list = h('div', { class: 'picker-list' });
+    const search = h('input', { type: 'search', placeholder: 'Szukaj folderu…', class: 'input' });
+    const info = h('div', { class: 'caption picker-info' });
+    function paint() {
+      const q = search.value.trim().toLowerCase();
+      list.innerHTML = '';
+      for (const { node, depth } of bm.allFolders()) {
+        const name = bm.folderTitle(node);
+        if (q && !name.toLowerCase().includes(q)) continue;
+        const on = picked.has(node.id);
+        const meta = getMeta(node.id);
+        list.appendChild(h('button', {
+          class: ['picker-item', 'picker-check', on && 'active'],
+          role: 'checkbox',
+          'aria-checked': String(on),
+          style: { paddingLeft: (q ? 10 : 10 + depth * 18) + 'px' },
+          onClick: () => { if (on) picked.delete(node.id); else picked.add(node.id); paint(); },
+        },
+        h('i', { class: ['pc-box', on && 'on'] }, on ? icon('check', 12) : null),
+        meta.icon ? h('span', { class: 'emoji' }, meta.icon) : icon('folder', 15), h('span', null, name), h('small', { class: 'muted' }, String(bm.countIn(node)))));
+      }
+      const n = picked.size;
+      info.textContent = !n ? 'Zaznacz co najmniej jeden folder.'
+        : n === 1 ? 'Jeden folder: jego zawartość wypełnia całą tablicę.'
+          : `${n} foldery: każdy będzie osobną sekcją z nagłówkiem i własnymi kolumnami.`;
+      okBtn.disabled = !n;
+    }
+    const okBtn = h('button', { class: 'btn primary', onClick: finish }, ok);
+    const quick = h('div', { class: 'row-gap picker-quick' },
+      h('button', { class: 'btn sm', onClick: () => { picked.clear(); for (const c of bm.B.root.children || []) if (c.id === '1' || (c.children || []).length) picked.add(c.id); paint(); } }, icon('layers', 14), 'Główne foldery'),
+      h('button', { class: 'btn sm ghost', onClick: () => { picked.clear(); paint(); } }, 'Wyczyść'));
+    search.addEventListener('input', paint);
+    function finish() {
+      if (!picked.size) return;
+      done = true;
+      resolve(bm.allFolders().map(({ node }) => node.id).filter((id) => picked.has(id)));
+      m.close();
+    }
+    const m = modal({
+      title,
+      width: 460,
+      body: [search, quick, list, info],
+      footer: [
+        h('button', { class: 'btn ghost', onClick: () => m.close() }, 'Anuluj'),
+        okBtn,
+      ],
+      onClose: () => { if (!done) resolve(null); },
+    });
+    paint();
   });
 }
 

@@ -3,7 +3,7 @@
 import { emptyArt } from './art.js';
 import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { S, ws, commit, makeWs, ACCENTS } from '../lib/store.js';
+import { S, ws, commit, makeWs, setRoots, ACCENTS } from '../lib/store.js';
 import * as bm from '../lib/bm.js';
 import { relTime, fmtDateTime, imageToDataUrl, pickFile, nItems, clone, domain } from '../lib/util.js';
 import { nodeIcon } from './items.js';
@@ -14,7 +14,7 @@ import { FX_TYPES } from './fx.js';
 import { autoArrange } from './views.js';
 import { pickRoot, placeSeg, setPlace } from './header.js';
 import { setHidden } from './itemPop.js';
-import { folderPicker, iconPicker } from './dialogs.js';
+import { iconPicker, rootPicker } from './dialogs.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders, tidyGroupBySite, sortFolder } from './tidy.js';
 import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapshot, chooseMirrorFolder, forgetMirrorFolder, writeMirror, mirrorHandle, exportBookmarksHtml } from './backup.js';
 import { restoreWidget } from './sidebar.js';
@@ -264,7 +264,7 @@ function content(repaint) {
   });
   return [
     group('Zakładki', null, [
-      row('Folder główny', 'Jego zawartość jest na tablicy i w galerii. Nic nie jest przenoszone.', h('button', { class: 'btn', onClick: async () => { await pickRoot(); } }, icon('folder', 15), root ? bm.folderTitle(root) : '?'), { keywords: 'main folder root' }),
+      row('Foldery na tablicy', 'Jeden folder albo kilka – wtedy każdy jest osobną sekcją z nagłówkiem. Nic nie jest przenoszone.', h('button', { class: 'btn', onClick: async () => { await pickRoot(); } }, icon('folder', 15), root ? bm.folderTitle(root) : '?'), { keywords: 'main folder root' }),
     ]),
     group('Dodatkowe foldery', 'Pokaż lub ukryj je na tablicy i w galerii', [
       row('Ulubione', 'Zakładki oznaczone gwiazdką (pojawia się, gdy jest choć jedna)', toggle(w.content.favorites, (v) => { w.content.favorites = v; saveWs(); })),
@@ -287,7 +287,7 @@ function workspaces(repaint) {
   const list = S.workspaces.map((w2, i) => h('div', { class: ['ws-row', w2.id === ws().id && g.workspacesOn && 'active'] },
     h('button', { class: 'icon-btn boxed emoji-lg', 'data-tip': 'Ikona', onClick: () => iconPicker({ current: w2.icon, onPick: (v) => { w2.icon = v && !v.startsWith('data:') ? v : '•'; saveWs(); repaint(); } }) }, w2.icon || '•'),
     h('input', { class: 'input grow', value: w2.name, onChange: (e) => { w2.name = e.target.value.trim() || w2.name; saveWs(); } }),
-    h('button', { class: 'btn sm', 'data-tip': 'Folder główny tej przestrzeni', onClick: async () => { const id = await folderPicker({ current: w2.rootId, title: 'Folder główny: ' + w2.name }); if (id) { w2.rootId = id; w2.layout = null; delete ui.folder[w2.id]; saveWs(); repaint(); } } }, icon('folder', 14), bm.get(w2.rootId) ? bm.folderTitle(bm.get(w2.rootId)) : '?'),
+    h('button', { class: 'btn sm', 'data-tip': 'Folder główny tej przestrzeni', onClick: async () => { const ids = await rootPicker({ current: w2.rootId === bm.ALL ? (w2.groups || []) : [w2.rootId], title: 'Foldery na tablicy: ' + w2.name }); if (ids) { setRoots(w2, ids); delete ui.folder[w2.id]; saveWs(); repaint(); } } }, icon('folder', 14), bm.get(w2.rootId) ? bm.folderTitle(bm.get(w2.rootId)) : '?'),
     h('button', { class: 'icon-btn sm', disabled: i === 0, 'data-tip': 'Wyżej', onClick: () => { S.workspaces.splice(i - 1, 0, S.workspaces.splice(i, 1)[0]); saveWs(); repaint(); } }, icon('arrowUp', 14)),
     h('button', { class: 'icon-btn sm', 'data-tip': 'Duplikuj', onClick: () => { const c = makeWs({ ...clone(w2), id: undefined, name: w2.name + ' (kopia)' }); S.workspaces.splice(i + 1, 0, c); saveWs(); repaint(); } }, icon('copy', 14)),
     h('button', { class: 'icon-btn sm', disabled: S.workspaces.length < 2, 'data-tip': 'Usuń', onClick: async () => {
@@ -306,10 +306,10 @@ function workspaces(repaint) {
       h('div', { class: 'set-row' }, h('button', { class: 'btn', onClick: async () => {
         const v = await formDialog({ title: 'Nowa przestrzeń', fields: [{ name: 'name', label: 'Nazwa', placeholder: 'np. Praca', autofocus: true }], ok: 'Dalej', validate: (x) => (!x.name.trim() ? 'Podaj nazwę.' : null) });
         if (!v) return;
-        const root = await folderPicker({ title: `Folder główny dla „${v.name}”`, ok: 'Wybierz' });
-        if (!root) return;
+        const roots = await rootPicker({ title: `Foldery dla „${v.name}”`, ok: 'Wybierz' });
+        if (!roots) return;
         const cur = ws();
-        const n = makeWs({ name: v.name.trim(), icon: '💼', rootId: root, theme: cur.theme, accent: cur.accent, bg: clone(cur.bg) });
+        const n = makeWs({ name: v.name.trim(), icon: '💼', rootId: roots.length > 1 ? bm.ALL : roots[0], groups: roots.length > 1 ? roots : null, theme: cur.theme, accent: cur.accent, bg: clone(cur.bg) });
         S.workspaces.push(n);
         g.activeWs = n.id;
         commit(['workspaces', 'global']);

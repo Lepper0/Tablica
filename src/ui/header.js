@@ -3,14 +3,14 @@
 import { h } from '../lib/dom.js';
 import { openPalette } from './palette.js';
 import { icon } from '../lib/icons.js';
-import { S, ws, commit, ACCENTS, FOLDER_COLORS } from '../lib/store.js';
+import { S, ws, commit, setRoots, ACCENTS, FOLDER_COLORS } from '../lib/store.js';
 import * as bm from '../lib/bm.js';
 import { domain, copyText, escapeHtml, relTime, fmtDateTime, uid } from '../lib/util.js';
 import { ui, rerender, markAnim, applyAnim } from '../app.js';
 import { popover, openMenu, seg, toggle, stepper, colorDots, toast, modal, confirmDialog, closeAllPopovers } from './kit.js';
 import { nodeIcon, itemMenu, clearSelection, matches, openAllIn, togglePin } from './items.js';
 import {
-  newBookmarkDialog, newFolderDialog, folderPicker, tagsDialog, moveDialog, deleteWithUndo,
+  newBookmarkDialog, newFolderDialog, rootPicker, tagsDialog, moveDialog, deleteWithUndo,
   reminderDialog, upcomingReminders, removeReminder, tagChip,
 } from './dialogs.js';
 import { autoArrange, openFolder } from './views.js';
@@ -230,7 +230,7 @@ function viewPopover(anchor) {
     }
     rows.push(
       h('div', { class: 'cm-sep' }),
-      line('Folder główny', h('button', { class: 'btn', onClick: () => pickRoot() }, bm.folderTitle(bm.get(w.rootId) || { title: '?' })), 'Jego zawartość jest na tablicy. Nic nie jest przenoszone.'),
+      line('Foldery na tablicy', h('button', { class: 'btn', onClick: () => pickRoot() }, bm.folderTitle(bm.get(w.rootId) || { title: '?' })), 'Jego zawartość jest na tablicy. Nic nie jest przenoszone.'),
     );
     box.replaceChildren(...rows);
   }
@@ -240,11 +240,10 @@ function viewPopover(anchor) {
 
 export async function pickRoot() {
   const w = ws();
-  const id = await folderPicker({ title: 'Folder główny', current: w.rootId });
-  if (!id) return;
-  w.rootId = id;
-  w.layout = null;
-  ui.folder[w.id] = id;
+  const ids = await rootPicker({ current: w.rootId === bm.ALL ? bm.groupsOf(w) : [w.rootId] });
+  if (!ids) return;
+  setRoots(w, ids);
+  ui.folder[w.id] = w.rootId;
   commit('workspaces');
 }
 

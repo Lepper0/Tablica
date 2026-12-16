@@ -23,6 +23,11 @@ Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać m
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.1
+
+- **Kilka folderów na tablicy naraz** – w *Widok → Foldery na tablicy* zaznaczasz ptaszkami dowolne foldery (np. Pasek zakładek i Inne zakładki). Każdy jest osobną sekcją z nagłówkiem, licznikiem i własnymi kolumnami; nagłówek zwija sekcję. Przeciągnięcie zakładki do innej sekcji przenosi ją do tego folderu (z „Cofnij”).
+- **Układ zapamiętany dla każdego folderu** – zmiana folderu głównego i powrót nie przestawia już zakładek w kolumnach (wcześniej wszystkie lądowały w pierwszej kolumnie). Odznaczona i ponownie zaznaczona sekcja też wraca na swoje miejsce.
+
 ## Prywatność
 
 Tablica nie wysyła nigdzie żadnych danych. Korzysta z prawdziwych zakładek przeglądarki (synchronizują się jak zwykle), a ustawienia trzyma w pamięci rozszerzenia. Uprawnienia do kart i grup kart są opcjonalne i pytają o zgodę dopiero przy użyciu.
