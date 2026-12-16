@@ -145,6 +145,7 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 
 ## Poprawki
 
+- [x] 2.1.1: sekcja przejmuje układ folderu (i odwrotnie) – zaznaczenie kilku folderów nie przestawia kafelków
 - [x] Zmiana folderu głównego nie gubi układu kolumn – każdy folder (i każda sekcja) ma zapamiętany własny układ
 - [x] Kolor zakładki: całe tło kafelka w kolorze (półprzezroczyste, czytelne) zamiast paska z boku
 - [x] Zawieszanie przy zmianie motywu: karta ignoruje teraz echo własnych zapisów (wcześniej spóźnione echo cofało zmiany i „odpinało” otwarte okienka); obrazki tła trzymane osobno, więc zapisy są szybkie; bez rozmycia pod każdym kafelkiem
