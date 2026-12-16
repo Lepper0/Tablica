@@ -8,7 +8,7 @@ import * as bm from '../lib/bm.js';
 import { domain, copyText, escapeHtml, relTime, fmtDateTime, uid } from '../lib/util.js';
 import { ui, rerender, markAnim, applyAnim } from '../app.js';
 import { popover, openMenu, seg, toggle, stepper, colorDots, toast, modal, confirmDialog, closeAllPopovers } from './kit.js';
-import { nodeIcon, itemMenu, clearSelection, matches, openAllIn, togglePin, activeFilterCount, clearFilters, COLOR_NAMES } from './items.js';
+import { nodeIcon, itemMenu, clearSelection, matches, openAllIn, togglePin, activeFilterCount, clearFilters, COLOR_NAMES, treeText } from './items.js';
 import {
   newBookmarkDialog, newFolderDialog, rootPicker, tagsDialog, moveDialog, deleteWithUndo,
   reminderDialog, upcomingReminders, removeReminder, tagChip,
@@ -538,7 +538,7 @@ export function renderBulkbar() {
     h('button', { class: 'btn sm', disabled: dis, onClick: () => bm.openMany(urls.map((u) => u.url), { title: 'Zaznaczone' }) }, icon('external', 14), 'Otwórz'),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => moveDialog(ids) }, icon('move', 14), 'Przenieś'),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => tagsDialog(ids) }, icon('tag', 14), 'Tagi'),
-    h('button', { class: 'btn sm', disabled: dis, onClick: (e) => copyMenu(e.currentTarget, urls) }, icon('copy', 14), 'Kopiuj jako', icon('chevronUp', 12)),
+    h('button', { class: 'btn sm', disabled: dis, onClick: (e) => copyMenu(e.currentTarget, urls, nodes) }, icon('copy', 14), 'Kopiuj jako', icon('chevronUp', 12)),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => bulkRename(ids) }, icon('edit', 14), 'Zmień nazwy'),
     h('button', { class: 'btn sm danger', disabled: dis, onClick: async () => { await deleteWithUndo(ids); ui.selection.clear(); rerender(); } }, icon('trash', 14), 'Usuń'),
     h('button', { class: 'icon-btn', 'data-tip': 'Zakończ (Esc)', onClick: clearSelection }, icon('x', 16)));
@@ -549,7 +549,7 @@ function selectAllVisible() {
   rerender();
 }
 
-function copyMenu(anchor, nodes) {
+function copyMenu(anchor, nodes, picked = nodes) {
   const run = async (fmt) => {
     let text;
     if (fmt === 'md') text = nodes.map((n) => `- [${(n.title || n.url).replace(/[[\]]/g, '')}](${n.url})`).join('\n');
@@ -563,6 +563,7 @@ function copyMenu(anchor, nodes) {
     { label: 'Markdown', run: () => run('md') },
     { label: 'HTML', run: () => run('html') },
     { label: 'CSV', run: () => run('csv') },
+    { label: 'Drzewo (z folderami)', run: async () => { await copyText(treeText(picked)); toast('Skopiowano jako drzewo', { icon: 'check' }); } },
     { label: 'Same adresy', run: () => run('urls') },
   ], { placement: 'top-start' });
 }

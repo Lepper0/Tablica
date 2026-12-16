@@ -415,3 +415,18 @@ export function clearSelection() {
 }
 
 export { setMeta };
+
+/** Elementy (zakładki i foldery z całą zawartością) jako zagnieżdżona lista Markdown. */
+export function treeText(nodes) {
+  const lines = [];
+  const walk = (n, depth) => {
+    const pad = '  '.repeat(depth);
+    if (n.url) lines.push(`${pad}- [${(n.title || n.url).replace(/[[\]]/g, '')}](${n.url})`);
+    else {
+      lines.push(`${pad}- **${bm.folderTitle(n)}**`);
+      for (const c of n.children || []) if (!isHidden(c.id) || S.global.showHidden) walk(c, depth + 1);
+    }
+  };
+  for (const n of nodes) walk(n, 0);
+  return lines.join('\n');
+}

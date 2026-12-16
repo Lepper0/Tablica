@@ -53,7 +53,17 @@ export const BG_PRESETS = [
   { id: 'mesh', name: 'Siatka barw' },
   { id: 'spot', name: 'Reflektor' },
   { id: 'plain', name: 'Gładkie' },
+  { id: 'gradient', name: 'Gradient' },
 ];
+
+// drobny szum (SVG) – „ziarno” nakładane na tło
+const NOISE = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>');
+
+export const FONTS = {
+  sans: '',
+  mono: 'var(--mono)',
+  serif: 'ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif',
+};
 
 const media = matchMedia('(prefers-color-scheme: dark)');
 let parallaxOn = false;
@@ -114,10 +124,15 @@ export function bgLayers(target, bg, accent, theme) {
   target.style.setProperty('--tint', rgb.join(','));
   target.style.setProperty('--int', String((bg.intensity ?? 40) / 100));
   const img = bgImageUrl(bg);
-  target.style.backgroundImage = img ? `url("${img}")` : '';
+  const grad = !img && !bg.color && bg.preset === 'gradient'
+    ? `linear-gradient(${bg.gAngle ?? 135}deg, ${bg.gA || tint}, ${bg.gB || (theme === 'light' ? '#f5f3ff' : '#0b0d14')})` : '';
+  const layers = [bg.grain ? `url("${NOISE}")` : '', img ? `url("${img}")` : grad].filter(Boolean);
+  target.style.backgroundImage = layers.join(', ');
+  target.style.backgroundSize = bg.grain ? '160px 160px, cover' : '';
+  target.style.backgroundRepeat = bg.grain ? 'repeat, no-repeat' : '';
   target.style.backgroundColor = bg.color || '';
   target.classList.toggle('has-image', !!img);
-  target.classList.toggle('has-color', !!bg.color && !img);
+  target.classList.toggle('has-color', (!!bg.color || !!grad) && !img);
   target.style.setProperty('--bgblur', (bg.blur || 0) + 'px');
 }
 
@@ -127,7 +142,7 @@ export function applyTheme() {
   const root = document.documentElement;
   const theme = resolvedTheme(w);
   // płynna zmiana kolorów przy przełączaniu motywu / akcentu (tylko wtedy, nie przy każdym odświeżeniu)
-  const look = theme + w.accent + JSON.stringify(w.bg);
+  const look = theme + w.accent + JSON.stringify(w.bg) + (w.font || '');
   if (lastLook && look !== lastLook && S.global.animations) {
     root.classList.add('theme-anim');
     clearTimeout(themeTimer);
@@ -135,6 +150,8 @@ export function applyTheme() {
   }
   lastLook = look;
   root.dataset.theme = theme;
+  if (FONTS[w.font]) root.style.setProperty('--font', FONTS[w.font]);
+  else root.style.removeProperty('--font');
   const rgb = hexToRgb(w.accent) || [99, 102, 241];
   root.style.setProperty('--accent', w.accent);
   root.style.setProperty('--accent-rgb', rgb.join(','));

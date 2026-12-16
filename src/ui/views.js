@@ -444,8 +444,18 @@ export function renderGallery(w, mode) {
   const isVirtual = !!VIRTUAL[cur];
   const cfg = mode === 'gallery' ? w.gallery : w.centered;
   const list = mode === 'gallery' && cfg.layout === 'list';
+  // szukanie tylko w tym folderze (razem z podfolderami)
+  const fq = !isVirtual && ui.folderQuery?.id === cur ? ui.folderQuery.q.trim().toLowerCase() : '';
   let nodes;
-  if (filterActive()) {
+  if (fq) {
+    const words = fq.split(/\s+/);
+    nodes = [];
+    bm.walk(bm.get(cur), (n) => {
+      if (isHidden(n.id) && !S.global.showHidden) return;
+      const hay = ((n.url ? n.title + ' ' + n.url : bm.folderTitle(n)) || '').toLowerCase();
+      if (words.every((x) => hay.includes(x))) nodes.push(n);
+    });
+  } else if (filterActive()) {
     nodes = isVirtual ? virtualItems(cur).filter(matches) : bm.bookmarksIn(bm.get(cur)).filter(matches);
   } else if (isVirtual) {
     nodes = virtualItems(cur);
@@ -455,7 +465,7 @@ export function renderGallery(w, mode) {
   }
   const opts = { captions: cfg.captions, list, onOpenFolder: openFolder };
   const make = (n) => (mode === 'centered' ? tile(n, opts) : card(n, opts));
-  const atRoot = cur === w.rootId && !filterActive();
+  const atRoot = cur === w.rootId && !filterActive() && !fq;
 
   const items = [];
   if (atRoot) {
@@ -474,7 +484,8 @@ export function renderGallery(w, mode) {
     'data-drop': isVirtual || filterActive() ? null : 'folder',
     'data-folder-id': isVirtual ? null : cur,
   }, items.length ? items : null);
-  const empty = items.length ? null : filterActive() ? emptySearch()
+  const empty = items.length ? null : fq ? emptyArt('search', 'Nic tu nie pasuje', 'W tym folderze i jego podfolderach nie ma takiej zakładki.')
+    : filterActive() ? emptySearch()
     : emptyArt('folder', 'Pusty folder', 'Przeciągnij tu linki, wklej adres (Ctrl/⌘+V) albo dodaj zakładkę.',
       isVirtual ? null : h('button', { class: 'btn primary', onClick: () => newBookmarkDialog(cur) }, icon('plus', 15), 'Nowa zakładka'));
 
@@ -489,6 +500,7 @@ export function renderGallery(w, mode) {
     ? h('div', { class: 'gal-head' },
         h('div', { class: 'crumbs' }, crumbs(w, cur)),
         h('div', { class: 'gal-tools' },
+          !isVirtual && !filterActive() ? folderSearch(cur) : null,
           mode === 'gallery' ? seg([{ value: 'grid', icon: 'grid', tip: 'Siatka' }, { value: 'list', icon: 'list', tip: 'Lista' }], cfg.layout, (v) => { cfg.layout = v; commit('workspaces'); }, { size: 'sm' }) : null,
           mode === 'gallery' ? h('button', { class: 'icon-btn', 'data-tip': 'Liczba kolumn', onClick: (e) => colsPopover(e.currentTarget, w, list) }, icon('columns', 16)) : null,
           !isVirtual ? h('button', { class: 'icon-btn', 'data-tip': 'Opcje folderu', onClick: (e) => itemMenu(bm.get(cur), e.currentTarget) }, icon('moreV', 16)) : null))
@@ -496,6 +508,23 @@ export function renderGallery(w, mode) {
 
   const emptyBox = empty ? h('div', { class: 'gal-empty', 'data-drop': isVirtual || filterActive() ? null : 'folder', 'data-folder-id': isVirtual ? null : cur }, empty) : null;
   return h('div', { class: ['gallery', mode] }, head, emptyBox || grid, others);
+}
+
+/** Pole „Szukaj w tym folderze” w nagłówku galerii; zachowuje kursor po odświeżeniu widoku. */
+function folderSearch(cur) {
+  const q = ui.folderQuery?.id === cur ? ui.folderQuery.q : '';
+  const input = h('input', {
+    class: 'input sm gal-search',
+    type: 'search',
+    placeholder: 'Szukaj w tym folderze',
+    value: q,
+    spellcheck: 'false',
+    onInput: (e) => { ui.folderQuery = { id: cur, q: e.target.value, focus: true }; rerender(); },
+    onKeydown: (e) => { if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); ui.folderQuery = null; rerender(); } },
+    onBlur: () => { if (ui.folderQuery) ui.folderQuery.focus = false; },
+  });
+  if (ui.folderQuery?.focus && ui.folderQuery.id === cur) setTimeout(() => { input.focus(); input.setSelectionRange(q.length, q.length); }, 0);
+  return h('label', { class: 'gal-search-box' }, icon('search', 14), input);
 }
 
 function colsPopover(anchor, w, list) {

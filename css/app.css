@@ -1470,3 +1470,8 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 body.dnd-on .lane-edge { display: block; }
 body.dnd-on .lane-edge::after { content: ''; position: absolute; inset: 8px 5px; border-radius: 3px; background: rgba(var(--accent-rgb), .18); transition: background-color .15s; }
 .lane-edge.drop-into::after { background: var(--accent) !important; box-shadow: 0 0 12px rgba(var(--accent-rgb), .6); }
+
+/* galeria: szukanie w folderze */
+.gal-search-box { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 30px; border-radius: 9px; border: 1px solid var(--border); background: rgba(var(--surface), .5); color: var(--muted); }
+.gal-search-box:focus-within { border-color: rgba(var(--accent-rgb), .6); color: var(--text); }
+.gal-search { border: 0 !important; background: transparent !important; height: 28px; width: 170px; padding: 0 !important; box-shadow: none !important; }

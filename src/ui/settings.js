@@ -204,13 +204,27 @@ function appearance(repaint) {
         { value: 'dark', label: 'Ciemny', icon: 'moon' },
         { value: 'black', label: 'Czarny', icon: 'contrast' },
       ], w.theme, (v) => { w.theme = v; saveWs(); repaint(); }, { wide: true }), { stack: true, keywords: 'theme ciemny jasny czarny oled' }),
+      row('Czcionka', 'Adresy i skróty zostają w czcionce o stałej szerokości', seg([
+        { value: 'sans', label: 'Bezszeryfowa' },
+        { value: 'mono', label: 'Mono' },
+        { value: 'serif', label: 'Szeryfowa' },
+      ], w.font || 'sans', (v) => { w.font = v; saveWs(); }), { keywords: 'font czcionka krój serif mono' }),
     ]),
     group('Kolor akcentu', null, [
       row('Akcent', 'Kolor przycisków, zaznaczeń i aktywnych elementów', colorDots(ACCENTS, w.accent, (c) => { w.accent = c; saveWs(); repaint(); }, { custom: true }), { stack: true, keywords: 'accent kolor' }),
     ]),
     group('Tło', null, [
       row('Tło', 'Wyłączone = jednolity kolor motywu', toggle(w.bg.on, (v) => { w.bg.on = v; saveWs(); }), { keywords: 'background' }),
-      row('Wzór tła', null, thumbs, { stack: true, keywords: 'preset obrazek tapeta wallpaper' }),
+      row('Wzór tła', null, thumbs, { stack: true, keywords: 'preset obrazek tapeta wallpaper gradient' }),
+      w.bg.preset === 'gradient' && !w.bg.image && !w.bg.color ? [
+        row('Kolory gradientu', 'Początek domyślnie w kolorze akcentu', h('div', { class: 'row-gap' },
+          h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.gA || w.accent } }), 'Od',
+            h('input', { type: 'color', value: w.bg.gA || w.accent, onInput: (e) => { w.bg.gA = e.target.value; saveWs(); }, onChange: () => repaint() })),
+          h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.gB || '#0b0d14' } }), 'Do',
+            h('input', { type: 'color', value: w.bg.gB || '#0b0d14', onInput: (e) => { w.bg.gB = e.target.value; saveWs(); }, onChange: () => repaint() }))), { keywords: 'gradient kolory' }),
+        row('Kąt gradientu', null, slider(w.bg.gAngle ?? 135, 0, 360, (v) => { w.bg.gAngle = v; saveWs(); }, { fmt: (v) => v + '°' }), { keywords: 'gradient kąt' }),
+      ] : null,
+      row('Ziarno', 'Delikatny szum – wygładza przejścia kolorów, jak na zdjęciu', toggle(!!w.bg.grain, (v) => { w.bg.grain = v; saveWs(); }), { keywords: 'grain szum ziarno' }),
       row('Intensywność', 'Siła kolorów i wzoru tła', slider(w.bg.intensity, 0, 100, (v) => { w.bg.intensity = v; saveWs(); })),
       row('Odcień', 'Przebarwia wzór. Domyślnie – kolor akcentu', h('div', { class: 'row-gap' },
         h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.tint || w.accent } }), 'Wybierz kolor',

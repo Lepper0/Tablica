@@ -58,7 +58,12 @@ export const WS_DEFAULTS = {
     folderAlpha: 0,
     parallax: false,
     blur: 0,
+    gA: '',               // gradient: kolor początkowy ('' = akcent)
+    gB: '',               // gradient: kolor końcowy
+    gAngle: 135,
+    grain: false,         // ziarno (wygładza przejścia kolorów)
   },
+  font: 'sans',           // sans | mono | serif
   // widok
   view: 'board',          // board | centered | gallery
   board: { style: 'lanes', rowStyle: 'standard', captions: false, clock: true, width: 'wide', cols: 4 },
