@@ -12,7 +12,8 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Otwórz Tablicę",
+    "default_title": "Tablica – szukaj i zapisz",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
@@ -30,7 +31,8 @@
     "unlimitedStorage",
     "alarms",
     "notifications",
-    "favicon"
+    "favicon",
+    "activeTab"
   ],
   "optional_permissions": [
     "tabs",
