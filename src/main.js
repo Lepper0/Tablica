@@ -59,7 +59,14 @@ function render() {
   stage.className = ['stage', 'view-' + w.view, 'rs-' + rowStyle, 'w-' + width, ui.selectMode && 'selecting', filterActive() && 'filtering'].filter(Boolean).join(' ');
   const showClock = (w.view === 'board' ? w.board.clock : w.view === 'centered' ? w.centered.clock : w.gallery.clock) && !filterActive();
   const content = w.view === 'board' ? renderBoard(w) : renderGallery(w, w.view);
+  // pisanie w notatce na tablicy: po odświeżeniu wróć kursorem w to samo miejsce
+  const typing = document.activeElement?.closest?.('#stage [data-widget]') && document.activeElement.matches('textarea, input:not([type=checkbox])') ? document.activeElement : null;
+  const keep = typing && { id: typing.closest('[data-widget]').dataset.widget, tag: typing.tagName.toLowerCase(), a: typing.selectionStart, b: typing.selectionEnd };
   stage.replaceChildren(h('div', { class: 'stage-inner' }, filterActive() ? null : clockButton(), showClock ? clock() : null, content));
+  if (keep) {
+    const el = stage.querySelector(`[data-widget="${CSS.escape(keep.id)}"] ${keep.tag}`);
+    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.b); } catch { /* np. pole liczbowe */ } }
+  }
   tickClocks();
   stage.scrollTop = sceneChanged && !firstRender ? 0 : scroll;
   applyEnter(stage);

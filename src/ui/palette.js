@@ -16,6 +16,8 @@ import { openSettings } from './settings.js';
 import { openSessions, saveCurrentTabs } from './sessions.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders } from './tidy.js';
 import { exportBackup, exportBookmarksHtml } from './backup.js';
+import { lanesOn } from './lanes.js';
+import { addWidget } from './sidebar.js';
 
 /** Folder, do którego trafiają nowe zakładki z klawiatury/wklejania/palety. */
 export function currentTargetFolder() {
@@ -112,6 +114,8 @@ function commands() {
   const list = [
     { icon: 'bookmarkPlus', title: 'Nowa zakładka', kbd: 'N', run: () => newBookmarkDialog(currentTargetFolder()) },
     { icon: 'folderPlus', title: 'Nowy folder', run: () => newFolderDialog(currentTargetFolder()) },
+    { icon: 'note', title: 'Nowa notatka', run: () => (lanesOn(w) ? addWidget('notes', { board: true }) : addWidget('notes')) },
+    { icon: 'widgets', title: 'Nowy widżet…', run: () => { S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit('global'); } },
     { icon: 'bell', title: 'Nowe przypomnienie', run: () => reminderDialog() },
     { icon: 'search', title: 'Szukaj na tablicy', kbd: 'F', run: focusSearch },
     { icon: 'columns', title: 'Widok: Tablica', hint: w.view === 'board' ? 'aktywny' : '', run: set(() => { w.view = 'board'; commit('workspaces'); }) },

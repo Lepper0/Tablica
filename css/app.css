@@ -1504,3 +1504,10 @@ body.dnd-on .lane-edge::after { content: ''; position: absolute; inset: 8px 5px;
 .date-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 8px; }
 .date-row.lead .label { font-weight: 600; }
 .date-row.soon .caption { color: var(--accent); font-weight: 600; }
+
+/* widżety na tablicy */
+.widget.on-board { margin: 0; }
+.widget.colored { background: color-mix(in srgb, var(--wcolor) 12%, rgba(var(--surface), calc(var(--folder-alpha) * .85))); border-color: color-mix(in srgb, var(--wcolor) 40%, var(--border)); }
+.widget.colored .widget-head { color: color-mix(in srgb, var(--wcolor) 70%, var(--text)); }
+.lane-body > .widget.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.lane-body > .widget.drop-after { box-shadow: 0 3px 0 var(--accent); }

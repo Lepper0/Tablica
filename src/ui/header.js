@@ -14,7 +14,8 @@ import {
   reminderDialog, upcomingReminders, removeReminder, tagChip,
 } from './dialogs.js';
 import { autoArrange, openFolder } from './views.js';
-import { addLane, setBoardCols } from './lanes.js';
+import { addLane, setBoardCols, lanesOn } from './lanes.js';
+import { addWidget } from './sidebar.js';
 import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { openSettings } from './settings.js';
@@ -432,6 +433,7 @@ function newMenu(anchor) {
   openMenu(anchor, [
     { icon: 'bookmarkPlus', label: 'Nowa zakładka', kbd: 'N', run: () => newBookmarkDialog(target) },
     { icon: 'folderPlus', label: 'Nowy folder', run: () => newFolderDialog(target) },
+    { icon: 'note', label: 'Notatka', run: () => (lanesOn(w) ? addWidget('notes', { board: true }) : addWidget('notes')) },
     { icon: 'columns', label: 'Nowa kolumna', run: () => ((w.board.style || 'lanes') === 'lanes' ? addLane((w.lanes || []).length) : newFolderDialog(w.rootId, { title: 'Nowa kolumna' })) },
     '-',
     { icon: 'download', label: 'Zapisz otwarte karty do folderu…', run: () => saveCurrentTabs({ asFolder: true }) },

@@ -13,6 +13,8 @@ import { reminderDialog, upcomingReminders } from './dialogs.js';
 import { remRow } from './header.js';
 import { openFolder } from './views.js';
 import { newWidgetDefaults, widgetMenuExtra, widgetBody2 } from './widgets2.js';
+import { FOLDER_COLORS } from '../lib/store.js';
+import { lanesOn, placeInLane, reconcileLanes } from './lanes.js';
 
 export const WIDGET_TYPES = [
   { type: 'clock', name: 'Zegar i strefy czasowe', icon: 'clock' },
@@ -85,9 +87,11 @@ function addWidgetMenu(anchor) {
   openMenu(anchor, WIDGET_TYPES.map((t) => ({ icon: t.icon, label: t.name, run: () => addWidget(t.type) })), { placement: 'bottom-start' });
 }
 
-export function addWidget(type) {
+/** Nowy widżet: w panelu bocznym albo (board) na tablicy, w kolumnie li. */
+export function addWidget(type, { board = false, li = 0 } = {}) {
   const w = ws();
   const base = { id: uid(), type };
+  if (board) base.place = 'board';
   if (type === 'notes') Object.assign(base, { title: 'Notatki', text: '' });
   if (type === 'todo') Object.assign(base, { title: 'Do zrobienia', items: [] });
   if (type === 'timer') Object.assign(base, { label: 'Minutnik', duration: 25 * 60, remaining: 25 * 60, running: false });
@@ -95,21 +99,39 @@ export function addWidget(type) {
   Object.assign(base, newWidgetDefaults(type));
   w.widgets.unshift(base);
   markAnim('w:' + base.id);
+  if (board) {
+    const lane = reconcileLanes(w)[li];
+    if (lane?.group) base.group = lane.group;
+    placeInLane(['w:' + base.id], li, 0, { silent: true });
+    return base;
+  }
   S.global.sidebar.open = true;
   S.global.sidebar.tab = 'widgets';
   commit(['workspaces', 'global']);
+  return base;
 }
 
 function widgetsView() {
   const w = ws();
-  if (!w.widgets.length) {
+  const list = w.widgets.filter((wd) => !(wd.place === 'board' && lanesOn(w)));
+  if (!list.length) {
     return emptyArt('widgets', 'Brak widżetów', 'Zegar ze strefami, notatki, lista zadań, minutnik i kalendarz.',
       h('button', { class: 'btn', onClick: (e) => addWidgetMenu(e.currentTarget) }, icon('plus', 15), 'Dodaj widżet'), { small: true });
   }
-  return w.widgets.map((wd, i) => widgetCard(wd, i));
+  return list.map((wd) => widgetCard(wd, w.widgets.indexOf(wd)));
 }
 
-function widgetCard(wd, i) {
+const COLOR_LABELS = ['Czerwony', 'Pomarańczowy', 'Żółty', 'Limonkowy', 'Zielony', 'Morski', 'Niebieski', 'Fioletowy', 'Różowy', 'Brązowy', 'Szary'];
+
+function colorMenu(anchor, wd) {
+  openMenu(anchor, [
+    { icon: 'x', label: 'Bez koloru', run: () => { delete wd.color; commit('workspaces'); } },
+    ...FOLDER_COLORS.map((c, k) => ({ icon: 'palette', label: COLOR_LABELS[k], run: () => { wd.color = c; commit('workspaces'); } })),
+  ], { placement: 'bottom-end' });
+}
+
+/** Karta widżetu – w panelu bocznym albo (opts.board = { li, pos }) w kolumnie tablicy. */
+export function widgetCard(wd, i, { board = null } = {}) {
   const w = ws();
   const t = WIDGET_TYPES.find((x) => x.type === wd.type) || WIDGET_TYPES[0];
   const title = wd.title || t.name;
@@ -119,8 +141,13 @@ function widgetCard(wd, i) {
       const v = await formDialog({ title: 'Nazwa widżetu', fields: [{ name: 'n', label: 'Nazwa', value: wd.title || wd.label || t.name }] });
       if (v) { if (wd.type === 'timer') wd.label = v.n; else wd.title = v.n; commit('workspaces'); }
     } },
-    { icon: 'arrowUp', label: 'Wyżej', disabled: i === 0, run: () => moveWidget(i, -1) },
-    { icon: 'arrowDown', label: 'Niżej', disabled: i === w.widgets.length - 1, run: () => moveWidget(i, 1) },
+    wd.type === 'notes' && !wd.items && { icon: 'todo', label: 'Dodaj listę do odhaczania', run: () => { wd.items = []; commit('workspaces'); } },
+    { icon: 'palette', label: 'Kolor…', run: () => setTimeout(() => colorMenu(card.querySelector('.widget-head'), wd), 0) },
+    board
+      ? { icon: 'panelRight', label: 'Przenieś do panelu bocznego', run: () => { delete wd.place; delete wd.group; S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit(['workspaces', 'global']); } }
+      : lanesOn(w) && { icon: 'columns', label: 'Przenieś na tablicę', run: () => { wd.place = 'board'; commit('workspaces'); } },
+    !board && { icon: 'arrowUp', label: 'Wyżej', disabled: i === 0, run: () => moveWidget(i, -1) },
+    !board && { icon: 'arrowDown', label: 'Niżej', disabled: i === w.widgets.length - 1, run: () => moveWidget(i, 1) },
     { icon: wd.collapsed ? 'expand' : 'collapse', label: wd.collapsed ? 'Rozwiń' : 'Zwiń', run: () => { wd.collapsed = !wd.collapsed; commit('workspaces'); } },
     '-',
     { icon: 'trash', label: 'Usuń widżet', danger: true, run: () => removeWidget(wd) },
@@ -131,8 +158,9 @@ function widgetCard(wd, i) {
     commit('workspaces');
   };
   const extra = wd.type === 'todo' && wd.items?.length ? h('span', { class: 'widget-meta' }, `${wd.items.filter((x) => x.done).length}/${wd.items.length}`) : null;
-  const card = h('div', { class: ['widget', 'w-' + wd.type, wd.collapsed && 'collapsed'], 'data-widget': wd.id },
-    h('div', { class: 'widget-head', draggable: 'true', 'data-drag-widget': wd.id, onDblclick: toggleCollapsed },
+  const dragAttrs = board ? { 'data-drag-vkey': 'w:' + wd.id } : { 'data-drag-widget': wd.id };
+  const card = h('div', { class: ['widget', 'w-' + wd.type, wd.collapsed && 'collapsed', board && 'on-board', wd.color && 'colored'], 'data-widget': wd.id, style: wd.color ? { '--wcolor': wd.color } : null },
+    h('div', { class: 'widget-head', draggable: 'true', ...dragAttrs, onDblclick: toggleCollapsed },
       icon(t.icon, 14), h('span', { class: 'widget-title' }, wd.type === 'timer' ? wd.label || title : title), extra,
       h('button', { class: 'icon-btn sm hover-only', 'data-tip': wd.collapsed ? 'Rozwiń' : 'Zwiń', onClick: toggleCollapsed }, icon(wd.collapsed ? 'chevronDown' : 'chevronUp', 14)),
       h('button', { class: 'icon-btn sm hover-only', onClick: (e) => openMenu(e.currentTarget, menuItems, { placement: 'bottom-end' }) }, icon('moreH', 15))),
@@ -224,7 +252,7 @@ function notesW(wd) {
   ta.value = wd.text || '';
   ta.addEventListener('input', () => { wd.text = ta.value; saveQuiet(); });
   ta.addEventListener('blur', () => commit('workspaces', { render: false }));
-  return ta;
+  return wd.items ? [ta, todoW(wd)] : ta;
 }
 
 function todoW(wd) {
@@ -246,7 +274,7 @@ function todoW(wd) {
     h('button', { class: 'icon-btn sm hover-only', onClick: (e) => { e.preventDefault(); wd.items = wd.items.filter((x) => x.id !== it.id); commit('workspaces', { render: false }); list.replaceChildren(...rows()); } }, icon('x', 12))), 'td:' + it.id, 'checked', 500), 'tn:' + it.id, 'pop-in', 350));
   const list = h('div', { class: 'todo-list' }, rows());
   const done = wd.items.filter((x) => x.done).length;
-  return [input, list, done ? h('button', { class: 'btn sm ghost', onClick: () => { wd.items = wd.items.filter((x) => !x.done); commit('workspaces'); } }, 'Usuń ukończone') : null];
+  return [input, list, wd.type === 'notes' && !wd.items.length ? h('button', { class: 'btn sm ghost', onClick: () => { delete wd.items; commit('workspaces'); } }, 'Usuń listę') : null, done ? h('button', { class: 'btn sm ghost', onClick: () => { wd.items = wd.items.filter((x) => !x.done); commit('workspaces'); } }, 'Usuń ukończone') : null];
 }
 
 function remindersW() {
