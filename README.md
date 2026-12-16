@@ -33,6 +33,8 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 
 ## Co nowego w 2.6
 
+- **2.6.1:** łatwiej trafić przy przeciąganiu – cała kolumna (także pasek nad nią i pusta przestrzeń pod zawartością) przyjmuje upuszczenie, a strefa „do folderu” na nagłówku folderu jest dwa razy większa.
+
 - **Nowy wygląd całej Tablicy** – foldery to teraz karty z nagłówkiem (ikona w kafelku, licznik w pigułce), zakładki to lekkie wiersze, podfoldery to wcięte karty w karcie, a zakładki luzem łączą się w jedną kartę.
 - Spójne warstwy, krawędzie i cienie w motywach jasnym, ciemnym i czarnym; nowe okna, menu, dymki, podpowiedzi, paleta Ctrl+K, pola, przełączniki i ustawienia.
 - Widżety w tym samym stylu kart, z większymi liczbami i wyróżnioną najbliższą datą; czytelniejsza galeria i widok wyśrodkowany.

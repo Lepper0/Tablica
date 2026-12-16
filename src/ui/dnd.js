@@ -62,7 +62,12 @@ function external(e) {
 }
 
 function nodeTarget(e) {
-  const t = e.target.closest?.('[data-drop]');
+  let t = e.target.closest?.('[data-drop]');
+  // cała kolumna jest celem: pasek nad nią, odstępy i pusta przestrzeń pod zawartością
+  if (!t) {
+    const lane = e.target.closest?.('.lane');
+    if (lane) t = lane.querySelector(':scope > .lane-body');
+  }
   if (!t) return null;
   const kind = t.dataset.drop;
   if (drag?.type === 'vkey' && kind !== 'laneitem' && kind !== 'lane') return null;
@@ -75,7 +80,8 @@ function nodeTarget(e) {
     const rel = horiz ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
     const isFolder = !!t.dataset.folder && drag?.type !== 'vkey';
     let pos;
-    if (isFolder) pos = rel < 0.25 ? 'before' : rel > 0.75 ? 'after' : 'into';
+    // folder: szeroka strefa „do środka”, wąskie paski przed/za
+    if (isFolder) pos = rel < 0.18 ? 'before' : rel > 0.82 ? 'after' : 'into';
     else pos = rel < 0.5 ? 'before' : 'after';
     const n = id && bm.get(id);
     if (kind === 'item' && n && bm.isRootLevel(n) && pos !== 'into') pos = 'into';

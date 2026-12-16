@@ -184,6 +184,7 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 20.1 Warstwa stylów css/ui.css: kolory warstw, krawędzie z podświetleniem, cienie, skala zaokrągleń i tekstu, fokus z klawiatury
 - [x] 20.2 Tablica w kartach: folder = karta, zakładki = wiersze, podfolder = karta w karcie, zakładki luzem = jedna karta
 - [x] 20.3 Widżety, nagłówek, pasek, menu, okna, dymki, paleta, formularze, ustawienia, galeria, panel boczny
+- [x] 20.5 2.6.1: większe pola upuszczania – kolumny do dołu, pasek nad kolumną, strefa „do folderu” 64% nagłówka (było 50%)
 - [ ] 20.4 Dalsze szlify wg uwag (tła, zegar, puste stany, animacje wejścia)
 
 ## Poprawki
