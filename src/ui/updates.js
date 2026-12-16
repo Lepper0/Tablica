@@ -4,7 +4,7 @@ import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { S, commit } from '../lib/store.js';
 import { relTime } from '../lib/util.js';
-import { modal, toggle, row, group, toast } from './kit.js';
+import { modal, toggle, row, group, toast, confirmDialog } from './kit.js';
 import * as up from '../lib/update.js';
 
 /* ---------------- Lista zmian (prosty Markdown z opisu wydania) ---------------- */
@@ -142,10 +142,16 @@ async function build(box, repaint) {
     repaint();
   }
 
+  const confirmGit = (message) => confirmDialog({
+    title: 'Folder z Gitem',
+    message: message + ' Na Macu ukryte pliki pokazuje Cmd+Shift+. (kropka) w Finderze.',
+    ok: 'Aktualizuj mimo to',
+  });
+
   async function pickFolder() {
     if (!canPick) return flagHelp();
     try {
-      await up.chooseFolder();
+      await up.chooseFolder(confirmGit);
       toast('Zapamiętano folder Tablicy', { icon: 'check' });
     } catch (e) {
       if (e.name !== 'AbortError') toast(e.message, { timeout: 9000 });
@@ -162,7 +168,7 @@ async function build(box, repaint) {
     }
     if (!dir) {
       if (!canPick) return flagHelp();
-      try { await up.chooseFolder(); } catch (e) {
+      try { await up.chooseFolder(confirmGit); } catch (e) {
         if (e.name !== 'AbortError') toast(e.message, { timeout: 9000 });
         return repaint();
       }
@@ -221,6 +227,6 @@ async function build(box, repaint) {
         h('li', null, 'Tablica pyta GitHuba o najnowsze wydanie i pokazuje listę zmian.'),
         h('li', null, '„Aktualizuj” pobiera paczkę i najpierw sprawdza ją w całości – jeśli coś się nie zgadza, nic nie jest zmieniane.'),
         h('li', null, 'Nowe pliki trafiają do folderu Tablicy, a rozszerzenie samo się przeładowuje. Ustawienia, układ i notatki zostają.'),
-        h('li', null, 'Kto ma Tablicę z „git clone”, aktualizuje ją poleceniem git pull.'))),
+        h('li', null, 'Folder z Gitem (git clone, GitHub Desktop) też da się aktualizować przyciskiem – Tablica najpierw zapyta. Wtedy „git status” pokaże zmienione pliki.'))),
     h('p', { class: 'muted small' }, h('a', { href: up.REPO_URL + '/releases', target: '_blank', rel: 'noopener' }, 'Wszystkie wersje na GitHubie')));
 }

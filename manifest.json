@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tablica",
   "short_name": "Tablica",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Zakładki na nowej karcie: tablica, galeria, przestrzenie robocze, tagi, przypomnienia, sesje kart i widżety. Wszystko lokalnie.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
