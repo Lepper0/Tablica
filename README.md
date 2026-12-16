@@ -31,6 +31,13 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.6
+
+- **Nowy wygląd całej Tablicy** – foldery to teraz karty z nagłówkiem (ikona w kafelku, licznik w pigułce), zakładki to lekkie wiersze, podfoldery to wcięte karty w karcie, a zakładki luzem łączą się w jedną kartę.
+- Spójne warstwy, krawędzie i cienie w motywach jasnym, ciemnym i czarnym; nowe okna, menu, dymki, podpowiedzi, paleta Ctrl+K, pola, przełączniki i ustawienia.
+- Widżety w tym samym stylu kart, z większymi liczbami i wyróżnioną najbliższą datą; czytelniejsza galeria i widok wyśrodkowany.
+- Mniej bałaganu: przyciski kolumn („⋯”) pokazują się dopiero po najechaniu na kolumnę.
+
 ## Co nowego w 2.5
 
 - **Okienko pod ikoną rozszerzenia** – szukaj zakładek z dowolnej strony, **zapisz bieżącą kartę** do wybranego folderu (Tablica pamięta ostatni), zobacz, gdzie strona jest już zapisana, albo zapisz wszystkie karty naraz.

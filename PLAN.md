@@ -179,6 +179,13 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 19.9 Czcionka, gradient z dwóch kolorów, ziarno
 - [ ] 19.10 Samouczek, przypominajka o kopii, kopie wielu urządzeń w folderze, dymek przypomnienia, języki, Firefox
 
+## Faza 20 – Nowy wygląd (wersja 2.6, zrobione)
+
+- [x] 20.1 Warstwa stylów css/ui.css: kolory warstw, krawędzie z podświetleniem, cienie, skala zaokrągleń i tekstu, fokus z klawiatury
+- [x] 20.2 Tablica w kartach: folder = karta, zakładki = wiersze, podfolder = karta w karcie, zakładki luzem = jedna karta
+- [x] 20.3 Widżety, nagłówek, pasek, menu, okna, dymki, paleta, formularze, ustawienia, galeria, panel boczny
+- [ ] 20.4 Dalsze szlify wg uwag (tła, zegar, puste stany, animacje wejścia)
+
 ## Poprawki
 
 - [x] 2.1.1: sekcja przejmuje układ folderu (i odwrotnie) – zaznaczenie kilku folderów nie przestawia kafelków

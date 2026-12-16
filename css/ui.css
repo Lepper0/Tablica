@@ -425,3 +425,9 @@ kbd {
 
 /* pola mają własny stan fokusu – bez dodatkowej obwódki */
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+/* nazwy w kartach i kafelkach łamią się między słowami (z dzieleniem po polsku), nie w środku słowa */
+.card:not(.list) .card-foot .label, .tile .label { word-break: normal; overflow-wrap: break-word; hyphens: auto; }
+.card-foot .folder-ico, .card-foot > svg { color: var(--accent); flex-shrink: 0; }
+.tile-icon .folder-ico, .tile-icon > svg { color: var(--accent); }
+.tile:hover .tile-icon { border-color: rgba(var(--accent-rgb), .35); }
