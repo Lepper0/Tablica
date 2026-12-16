@@ -133,7 +133,14 @@ async function setup() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(setup);
+chrome.runtime.onInstalled.addListener(async (details) => {
+  await setup();
+  // po aktualizacji z Ustawień przeładowanie zamyka karty Tablicy – otwórz nową z okienkiem „Co nowego”
+  if (details.reason === 'update') {
+    const { justUpdated } = await getAll('justUpdated');
+    if (justUpdated && Date.now() - justUpdated.at < 2 * 60e3) chrome.tabs.create({});
+  }
+});
 chrome.runtime.onStartup.addListener(setup);
 
 chrome.action.onClicked.addListener(() => {

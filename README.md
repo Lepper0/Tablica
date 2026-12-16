@@ -12,7 +12,13 @@ Nowa karta dla przeglądarek Brave / Chrome / Edge: Twoje zakładki jako tablica
 
 Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać może tylko jedno.
 
-**Aktualizacja:** pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij ↻ przy Tablicy w `brave://extensions`.
+Rozpakuj Tablicę do **stałego folderu** (np. `C:\Wtyczka\Tablica`) – przeglądarka wiąże dane Tablicy z tym folderem.
+
+## Aktualizacja
+
+**Ustawienia → Aktualizacje → Sprawdź → Aktualizuj.** Za pierwszym razem przeglądarka poprosi o dostęp do GitHuba i o wskazanie folderu Tablicy (tego z punktu 4 instalacji). Tablica pobierze nową wersję, sprawdzi ją, podmieni pliki w folderze i sama się przeładuje – ustawienia, układ i notatki zostają. Nowe wersje sprawdza też sama raz dziennie.
+
+Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij ↻ przy Tablicy w `brave://extensions`.
 
 ## Co potrafi
 
@@ -22,6 +28,11 @@ Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać m
 - **Wygląd** – motywy jasny/ciemny/czarny, kolor akcentu, tła (wzory, własny obrazek, kolor), zegar z ustawieniami (⋯ w prawym górnym rogu), motywy specjalne z efektami: śnieg, święta, Halloween, jesień, wiosna, kosmos i inne.
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
+
+## Co nowego w 2.3
+
+- **Aktualizacje z poziomu Tablicy** – Ustawienia → Aktualizacje: sprawdzanie nowej wersji na GitHubie, lista zmian i przycisk „Aktualizuj”, który sam podmienia pliki i przeładowuje rozszerzenie. Po aktualizacji pokazuje się okienko „Co nowego”.
+- Tę jedną wersję (2.3) trzeba jeszcze zainstalować ręcznie – kolejne przyjdą już przyciskiem.
 
 ## Co nowego w 2.2
 
@@ -37,4 +48,4 @@ Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać m
 
 ## Prywatność
 
-Tablica nie wysyła nigdzie żadnych danych. Korzysta z prawdziwych zakładek przeglądarki (synchronizują się jak zwykle), a ustawienia trzyma w pamięci rozszerzenia. Uprawnienia do kart i grup kart są opcjonalne i pytają o zgodę dopiero przy użyciu.
+Tablica nie wysyła nigdzie żadnych danych. Jedyne połączenie to sprawdzanie aktualizacji: raz dziennie (można wyłączyć) pobiera z GitHuba informację o najnowszej wersji, a przy „Aktualizuj” – samą paczkę. Dostęp do GitHuba to opcjonalne uprawnienie, o które przeglądarka pyta przy pierwszym użyciu. Korzysta z prawdziwych zakładek przeglądarki (synchronizują się jak zwykle), a ustawienia trzyma w pamięci rozszerzenia. Uprawnienia do kart i grup kart są opcjonalne i pytają o zgodę dopiero przy użyciu.
