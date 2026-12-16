@@ -158,6 +158,13 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 17.7 2.3.3: zapis plików równolegle (12 naraz) z licznikiem postępu – Brave skanuje każdy zapisany .js/.html
 - [ ] 17.5 Stały identyfikator rozszerzenia (`key` w manifeście) – wymaga jednorazowego eksportu/importu kopii u użytkowników
 
+## Faza 18 – Kod przenosin (wersja 2.4, zrobione)
+
+- [x] 18.1 „Utwórz kod”: dane Tablicy + drzewo zakładek, gzip (suma kontrolna), opcjonalnie hasło (PBKDF2 250k + AES-GCM), tekst TABLICA1-…; bez obrazków tła (za duże)
+- [x] 18.2 „Wklej kod”: podgląd, tryby „Dołącz do moich zakładek” / „Zrób dokładnie tak samo” / „Tylko ustawienia”
+- [x] 18.3 Dopasowanie zakładek po folderze i adresie, tworzenie brakujących, przepisanie wszystkich numerów zakładek (układ, sekcje, tagi, kolory, przypięte, przypomnienia, odwiedziny)
+- [x] 18.4 Zrzut przed wczytaniem (cofnięcie w „Automatyczne zrzuty”)
+
 ## Poprawki
 
 - [x] 2.1.1: sekcja przejmuje układ folderu (i odwrotnie) – zaznaczenie kilku folderów nie przestawia kafelków
