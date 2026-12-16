@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tablica",
   "short_name": "Tablica",
-  "version": "2.4.2",
+  "version": "2.5.0",
   "description": "Zakładki na nowej karcie: tablica, galeria, przestrzenie robocze, tagi, przypomnienia, sesje kart i widżety. Wszystko lokalnie.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
@@ -12,10 +12,17 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Otwórz Tablicę",
+    "default_title": "Tablica – szukaj i zapisz",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
+    }
+  },
+  "commands": {
+    "open-tablica": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Otwórz Tablicę"
     }
   },
   "permissions": [
@@ -24,7 +31,8 @@
     "unlimitedStorage",
     "alarms",
     "notifications",
-    "favicon"
+    "favicon",
+    "activeTab"
   ],
   "optional_permissions": [
     "tabs",

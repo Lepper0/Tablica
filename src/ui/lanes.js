@@ -12,9 +12,19 @@ import { popover, colorDots, toast, modal, stepper } from './kit.js';
 import { bookmarkRow, folderRow, sortNodes, matches, filterActive, nodeIcon, itemMenu, isHidden, toggleSelect, common, hl } from './items.js';
 import { newBookmarkDialog, newFolderDialog, deleteWithUndo, iconPicker } from './dialogs.js';
 import { VIRTUAL, virtualItems, emptySearch, emptyState, openFolder } from './views.js';
+import { widgetCard, addWidget } from './sidebar.js';
 
 const VKEYS = ['favorites', 'recent', 'visited'];
-const isV = (k) => VKEYS.includes(k);
+/** Elementy kolumn, które nie są zakładkami: bloki wirtualne i widżety na tablicy („w:<id>”). */
+const isV = (k) => VKEYS.includes(k) || (typeof k === 'string' && k.startsWith('w:'));
+const isW = (k) => typeof k === 'string' && k.startsWith('w:');
+
+/** Widżety przypięte do tablicy; przy sekcjach – tylko te z danej sekcji (domyślnie pierwszej). */
+function boardWidgetKeys(w, g, groups) {
+  return (w.widgets || [])
+    .filter((wd) => wd.place === 'board' && (!groups || ((wd.group && groups.includes(wd.group)) ? wd.group : groups[0]) === g))
+    .map((wd) => 'w:' + wd.id);
+}
 
 export const lanesOn = (w = ws()) => w.view === 'board' && (w.board.style || 'lanes') === 'lanes';
 
@@ -182,7 +192,7 @@ export function reconcileLanes(w) {
   if (!root) return [];
   const kids = (root.children || []).map((c) => c.id);
   const vOn = wantedVirtual(w);
-  const virt = VKEYS.filter((k) => vOn[k]);
+  const virt = [...VKEYS.filter((k) => vOn[k]), ...boardWidgetKeys(w)];
   const want = new Set([...kids, ...virt]);
   const n = Math.max(1, Math.min(8, w.board.cols || 4));
   let lanes = Array.isArray(w.lanes) && w.lanes.length && !w.lanes.some((l) => l.group) ? w.lanes : null;
@@ -222,7 +232,7 @@ function reconcileGrouped(w, groups) {
   const out = [];
   groups.forEach((g, gi) => {
     const kids = (bm.get(g)?.children || []).map((c) => c.id);
-    const virt = gi === 0 ? VKEYS.filter((k) => vOn[k]) : [];
+    const virt = [...(gi === 0 ? VKEYS.filter((k) => vOn[k]) : []), ...boardWidgetKeys(w, g, groups)];
     const want = new Set([...kids, ...virt]);
     const make = () => ({ ...newLane(), group: g });
     let gl = lanes.filter((l) => l.group === g);
@@ -255,9 +265,9 @@ export function autoArrangeLanes(w) {
   const vOn = wantedVirtual(w);
   const groups = laneGroups(w);
   if (groups) {
-    groups.forEach((g, gi) => distribute(lanes.filter((l) => l.group === g), [...(gi === 0 ? VKEYS.filter((k) => vOn[k]) : []), ...(bm.get(g)?.children || []).map((c) => c.id)], w));
+    groups.forEach((g, gi) => distribute(lanes.filter((l) => l.group === g), [...(gi === 0 ? VKEYS.filter((k) => vOn[k]) : []), ...boardWidgetKeys(w, g, groups), ...(bm.get(g)?.children || []).map((c) => c.id)], w));
   } else {
-    distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...(bm.get(w.rootId)?.children || []).map((c) => c.id)], w);
+    distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...boardWidgetKeys(w), ...(bm.get(w.rootId)?.children || []).map((c) => c.id)], w);
   }
   w.lanes = lanes;
   commit('workspaces');
@@ -287,6 +297,8 @@ export function topLaneOf(id, w = ws()) {
  */
 export async function placeInLane(ids, li, pos = Infinity, { silent = false } = {}) {
   const w = ws();
+  // świeżo utworzone zakładki mogą jeszcze nie być w pamięci – inaczej układ by je zgubił
+  if (ids.some((id) => !isV(id) && !bm.get(id))) await bm.refresh();
   const lanes = reconcileLanes(w);
   if (!lanes[li]) return null;
   const before = JSON.parse(JSON.stringify(lanes));
@@ -299,6 +311,11 @@ export async function placeInLane(ids, li, pos = Infinity, { silent = false } = 
   }
   for (const l of lanes) l.items = l.items.filter((x) => !ids.includes(x));
   target.items.splice(p, 0, ...ids);
+  // widżet przeniesiony do innej sekcji należy odtąd do niej
+  for (const id of ids.filter(isW)) {
+    const wd = w.widgets.find((x) => 'w:' + x.id === id);
+    if (wd) { if (target.group) wd.group = target.group; else delete wd.group; }
+  }
   w.lanes = lanes;
   const home = laneHome(target, w);
   const outside = orig.filter((o) => o.parentId !== home).map((o) => o.id);
@@ -456,6 +473,11 @@ function laneView(w, lane, li, total) {
   const blocks = [];
   sortedItems(w, lane.items).forEach((id) => {
     const pos = lane.items.indexOf(id);
+    if (isW(id)) {
+      const wd = w.widgets.find((x) => 'w:' + x.id === id);
+      if (wd && !filter) blocks.push(asLaneItem(widgetCard(wd, -1, { board: { li, pos } }), li, pos));
+      return;
+    }
     if (isV(id)) {
       const b = virtualBlock(w, id, li, pos);
       if (b) blocks.push(b);
@@ -491,7 +513,15 @@ function laneView(w, lane, li, total) {
     class: ['lane', lane.color && 'colored'],
     'data-lane-idx': li,
     style: lane.color ? { '--lane-color': lane.color } : null,
-  }, h('div', { class: 'lane-head' }, pill), body);
+  }, h('div', { class: 'lane-head' }, pill), body, ...laneEdges(w, lane, li));
+}
+
+/** Paski po bokach kolumny (widoczne tylko w trakcie przeciągania): upuszczenie tworzy w tym miejscu nową kolumnę. */
+function laneEdges(w, lane, li) {
+  const lanes = w.lanes || [];
+  const same = (i) => lanes[i] && lanes[i].group === lane.group;
+  const edge = (side, at) => h('div', { class: ['lane-edge', side], 'data-drop': 'lanegap', 'data-gap-at': at, 'data-group': lane.group || '', 'data-tip': 'Upuść, żeby utworzyć nową kolumnę' });
+  return [same(li - 1) ? null : edge('left', li), edge('right', li + 1)];
 }
 
 function asLaneItem(el, li, pos) {
@@ -634,7 +664,8 @@ export function laneMenu(li, anchor) {
     h('div', { class: 'cm-grid' },
       h('button', { class: 'btn', disabled: !urls.length, onClick: async () => { p.close(); await bm.openMany(urls, { title: lane.name || 'Kolumna ' + (li + 1) }); } }, icon('external', 15), 'Otwórz wszystkie'),
       h('button', { class: 'btn', onClick: async () => { p.close(); const f = await newFolderDialog(laneHome(lane, w)); if (f && f.parentId === laneHome(lane, w)) placeInLane([f.id], li, Infinity, { silent: true }); } }, icon('folderPlus', 15), 'Nowy folder'),
-      h('button', { class: 'btn', onClick: async () => { p.close(); const n = await newBookmarkDialog(laneHome(lane, w)); if (n && n.parentId === laneHome(lane, w)) placeInLane([n.id], li, Infinity, { silent: true }); } }, icon('bookmarkPlus', 15), 'Nowa zakładka')),
+      h('button', { class: 'btn', onClick: async () => { p.close(); const n = await newBookmarkDialog(laneHome(lane, w)); if (n && n.parentId === laneHome(lane, w)) placeInLane([n.id], li, Infinity, { silent: true }); } }, icon('bookmarkPlus', 15), 'Nowa zakładka'),
+      h('button', { class: 'btn', onClick: () => { p.close(); addWidget('notes', { board: true, li }); } }, icon('note', 15), 'Nowa notatka')),
     h('div', { class: 'cm-sep' }),
     h('div', { class: 'cm-label' }, 'Kolor kolumny'),
     colorDots(FOLDER_COLORS, lane.color || '', (c) => { lane.color = c || ''; commit('workspaces'); }, { none: true, custom: true }),

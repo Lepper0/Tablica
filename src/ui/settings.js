@@ -21,6 +21,7 @@ import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapsho
 import { restoreWidget } from './sidebar.js';
 import { updatesSection } from './updates.js';
 import { createCodeDialog, pasteCodeDialog } from './transfer.js';
+import { canUseBrowserNewTab, boardShortcut, openShortcutSettings, isBrave } from '../lib/browser.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Wygląd', icon: 'palette', desc: 'Jak wygląda Tablica' },
@@ -203,13 +204,27 @@ function appearance(repaint) {
         { value: 'dark', label: 'Ciemny', icon: 'moon' },
         { value: 'black', label: 'Czarny', icon: 'contrast' },
       ], w.theme, (v) => { w.theme = v; saveWs(); repaint(); }, { wide: true }), { stack: true, keywords: 'theme ciemny jasny czarny oled' }),
+      row('Czcionka', 'Adresy i skróty zostają w czcionce o stałej szerokości', seg([
+        { value: 'sans', label: 'Bezszeryfowa' },
+        { value: 'mono', label: 'Mono' },
+        { value: 'serif', label: 'Szeryfowa' },
+      ], w.font || 'sans', (v) => { w.font = v; saveWs(); }), { keywords: 'font czcionka krój serif mono' }),
     ]),
     group('Kolor akcentu', null, [
       row('Akcent', 'Kolor przycisków, zaznaczeń i aktywnych elementów', colorDots(ACCENTS, w.accent, (c) => { w.accent = c; saveWs(); repaint(); }, { custom: true }), { stack: true, keywords: 'accent kolor' }),
     ]),
     group('Tło', null, [
       row('Tło', 'Wyłączone = jednolity kolor motywu', toggle(w.bg.on, (v) => { w.bg.on = v; saveWs(); }), { keywords: 'background' }),
-      row('Wzór tła', null, thumbs, { stack: true, keywords: 'preset obrazek tapeta wallpaper' }),
+      row('Wzór tła', null, thumbs, { stack: true, keywords: 'preset obrazek tapeta wallpaper gradient' }),
+      w.bg.preset === 'gradient' && !w.bg.image && !w.bg.color ? [
+        row('Kolory gradientu', 'Początek domyślnie w kolorze akcentu', h('div', { class: 'row-gap' },
+          h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.gA || w.accent } }), 'Od',
+            h('input', { type: 'color', value: w.bg.gA || w.accent, onInput: (e) => { w.bg.gA = e.target.value; saveWs(); }, onChange: () => repaint() })),
+          h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.gB || '#0b0d14' } }), 'Do',
+            h('input', { type: 'color', value: w.bg.gB || '#0b0d14', onInput: (e) => { w.bg.gB = e.target.value; saveWs(); }, onChange: () => repaint() }))), { keywords: 'gradient kolory' }),
+        row('Kąt gradientu', null, slider(w.bg.gAngle ?? 135, 0, 360, (v) => { w.bg.gAngle = v; saveWs(); }, { fmt: (v) => v + '°' }), { keywords: 'gradient kąt' }),
+      ] : null,
+      row('Ziarno', 'Delikatny szum – wygładza przejścia kolorów, jak na zdjęciu', toggle(!!w.bg.grain, (v) => { w.bg.grain = v; saveWs(); }), { keywords: 'grain szum ziarno' }),
       row('Intensywność', 'Siła kolorów i wzoru tła', slider(w.bg.intensity, 0, 100, (v) => { w.bg.intensity = v; saveWs(); })),
       row('Odcień', 'Przebarwia wzór. Domyślnie – kolor akcentu', h('div', { class: 'row-gap' },
         h('label', { class: 'btn sm color-btn' }, h('i', { class: 'swatch', style: { background: w.bg.tint || w.accent } }), 'Wybierz kolor',
@@ -344,7 +359,21 @@ function toolbar() {
 
 function general(repaint) {
   const g = S.global;
+  const shortcut = h('kbd', { class: 'kbd-lg' }, '…');
+  boardShortcut().then((s) => { shortcut.textContent = s || 'nie ustawiono'; });
   return [
+    group('Nowa karta i skrót', null, [
+      row('Strona nowej karty', canUseBrowserNewTab()
+        ? 'Zwykła karta Chrome przy każdej nowej karcie, a Tablica pod ikoną rozszerzenia albo skrótem klawiszowym'
+        : isBrave() ? 'Brave nie pozwala wrócić do swojej nowej karty, gdy rozszerzenie ją przejęło – Tablica otwiera się zawsze. Skrót poniżej działa z każdej strony.'
+          : 'Wybór zwykłej nowej karty działa tylko w Google Chrome. Skrót poniżej działa z każdej strony.',
+      seg([{ value: 'tablica', label: 'Tablica' }, { value: 'browser', label: 'Zwykła karta' }], canUseBrowserNewTab() ? g.newTabPage || 'tablica' : 'tablica',
+        (v) => { if (!canUseBrowserNewTab()) { toast('Ta przeglądarka nie pozwala na zwykłą nową kartę.'); repaint(); return; } g.newTabPage = v; saveG(); toast(v === 'browser' ? 'Od następnej nowej karty – Tablicę otworzysz ikoną albo skrótem' : 'Nowa karta to znowu Tablica', { icon: 'check' }); }),
+      { keywords: 'new tab nowa karta domyślna chrome' }),
+      row('Skrót „Otwórz Tablicę”', 'Otwiera Tablicę z dowolnej strony. Zmienisz go w ustawieniach skrótów rozszerzeń.',
+        h('div', { class: 'row-gap' }, shortcut, h('button', { class: 'btn sm', onClick: () => openShortcutSettings() }, icon('keyboard', 14), 'Zmień')),
+        { keywords: 'shortcut skrót klawisz' }),
+    ]),
     group('Zachowanie', null, [
       row('Otwieraj zakładki w nowej karcie', 'Zamiast zastępować tę kartę', toggle(g.newTab, (v) => { g.newTab = v; saveG(); })),
       row('Grupuj otwierane karty', '„Otwórz wszystkie” wkłada karty do jednej grupy', toggle(g.groupTabs, async (v) => {
@@ -508,6 +537,7 @@ function permissions(repaint) {
 /* ---------------- Skróty i pomoc ---------------- */
 
 export const SHORTCUTS = [
+  ['Alt + Shift + K', 'Otwórz Tablicę z dowolnej strony (do zmiany w ustawieniach skrótów rozszerzeń)'],
   ['Ctrl/⌘ + K', 'Paleta poleceń – szukaj wszędzie: zakładki, foldery, akcje, ustawienia'],
   ['F lub /', 'Szukaj na tablicy'],
   ['Enter (w wyszukiwarce)', 'Otwórz pierwszy wynik; bez wyników – szukaj w sieci'],

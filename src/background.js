@@ -63,7 +63,10 @@ async function fireTimer(name) {
   w.finishedAt = Date.now();
   w.remaining = 0;
   await chrome.storage.local.set({ workspaces });
-  if (global.notifications !== false) notify(name, 'Minutnik', (w.label || 'Czas minął') + ' ⏰');
+  if (global.notifications !== false) {
+    if (w.mode === 'pomodoro') notify(name, 'Pomodoro', w.phase === 'break' ? 'Koniec przerwy – wracamy do pracy' : 'Czas na przerwę!');
+    else notify(name, 'Minutnik', (w.label || 'Czas minął') + ' ⏰');
+  }
 }
 
 async function dailyJobs() {
@@ -143,6 +146,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 });
 chrome.runtime.onStartup.addListener(setup);
 
-chrome.action.onClicked.addListener(() => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
-});
+/** Tablica w nowej karcie – także wtedy, gdy nową kartą jest zwykła strona przeglądarki. */
+const openBoard = () => chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html?tablica=1') });
+
+chrome.action.onClicked.addListener(openBoard);  // gdy okienko pod ikoną jest wyłączone
+chrome.commands?.onCommand.addListener((cmd) => { if (cmd === 'open-tablica') openBoard(); });

@@ -2,13 +2,13 @@
 
 import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { S, ws, commit } from '../lib/store.js';
+import { S, ws, commit, FOLDER_COLORS } from '../lib/store.js';
 import * as bm from '../lib/bm.js';
 import { domain, normalizeUrl } from '../lib/util.js';
 import { ui, rerender, markAnim } from '../app.js';
 import { modal } from './kit.js';
 import { SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
-import { nodeIcon, openAllIn, itemMenu } from './items.js';
+import { nodeIcon, openAllIn, itemMenu, COLOR_NAMES, activeFilterCount, clearFilters } from './items.js';
 import { newBookmarkDialog, newFolderDialog, reminderDialog } from './dialogs.js';
 import { openFolder, autoArrange } from './views.js';
 import { switchWs, focusSearch } from './header.js';
@@ -16,6 +16,8 @@ import { openSettings } from './settings.js';
 import { openSessions, saveCurrentTabs } from './sessions.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders } from './tidy.js';
 import { exportBackup, exportBookmarksHtml } from './backup.js';
+import { lanesOn } from './lanes.js';
+import { addWidget } from './sidebar.js';
 
 /** Folder, do którego trafiają nowe zakładki z klawiatury/wklejania/palety. */
 export function currentTargetFolder() {
@@ -112,6 +114,8 @@ function commands() {
   const list = [
     { icon: 'bookmarkPlus', title: 'Nowa zakładka', kbd: 'N', run: () => newBookmarkDialog(currentTargetFolder()) },
     { icon: 'folderPlus', title: 'Nowy folder', run: () => newFolderDialog(currentTargetFolder()) },
+    { icon: 'note', title: 'Nowa notatka', run: () => (lanesOn(w) ? addWidget('notes', { board: true }) : addWidget('notes')) },
+    { icon: 'widgets', title: 'Nowy widżet…', run: () => { S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit('global'); } },
     { icon: 'bell', title: 'Nowe przypomnienie', run: () => reminderDialog() },
     { icon: 'search', title: 'Szukaj na tablicy', kbd: 'F', run: focusSearch },
     { icon: 'columns', title: 'Widok: Tablica', hint: w.view === 'board' ? 'aktywny' : '', run: set(() => { w.view = 'board'; commit('workspaces'); }) },
@@ -164,7 +168,7 @@ export function openPalette(initial = '') {
     open.input.select();
     return;
   }
-  const input = h('input', { class: 'pal-input', placeholder: 'Szukaj zakładek, folderów i poleceń…  (> tylko polecenia)', spellcheck: 'false', autocomplete: 'off', value: initial });
+  const input = h('input', { class: 'pal-input', placeholder: 'Szukaj…   > polecenia  # tagi i kolory  @ przestrzenie  / foldery', spellcheck: 'false', autocomplete: 'off', value: initial });
   const list = h('div', { class: 'pal-list', role: 'listbox' });
   const footer = h('div', { class: 'pal-foot' },
     h('span', null, h('kbd', null, '↑'), h('kbd', null, '↓'), ' wybierz'),
@@ -177,10 +181,47 @@ export function openPalette(initial = '') {
 
   function build() {
     const raw = input.value.trim();
-    const cmdOnly = raw.startsWith('>');
-    const q = fold(cmdOnly ? raw.slice(1).trim() : raw);
+    const scope = /^[>#@/]/.test(raw) ? raw[0] : '';
+    const cmdOnly = scope === '>';
+    const q = fold(scope ? raw.slice(1).trim() : raw);
     const words = q.split(/\s+/).filter(Boolean);
     const groups = [];
+    const hit = (text) => (words.length ? matchNode(text, '', words) : { s: 0, hits: null });
+
+    if (scope === '#') {
+      const g = S.global;
+      const tags = [];
+      for (const t of S.tags) {
+        const m = hit('#' + t.name);
+        if (m) tags.push({ icon: 'tag', title: '#' + t.name, hits: m.hits, s: m.s, hint: g.tagFilter === t.id ? 'włączony' : '', run: () => { g.tagFilter = g.tagFilter === t.id ? null : t.id; commit('global'); } });
+      }
+      const colors = [];
+      FOLDER_COLORS.forEach((c, i) => {
+        const m = hit(COLOR_NAMES[i]);
+        if (m) colors.push({ swatch: c, title: COLOR_NAMES[i], hits: m.hits, s: m.s, hint: g.colorFilter === c ? 'włączony' : '', run: () => { g.colorFilter = g.colorFilter === c ? null : c; commit('global'); } });
+      });
+      const fav = hit('ulubione');
+      if (fav) colors.unshift({ icon: 'star', title: 'Tylko ulubione', hits: fav.hits, hint: g.favFilter ? 'włączony' : '', run: () => { g.favFilter = !g.favFilter; commit('global'); } });
+      if (tags.length) groups.push(['Tagi', tags.sort((a, b) => b.s - a.s)]);
+      if (colors.length) groups.push(['Kolory i ulubione', colors]);
+      if (activeFilterCount()) groups.push(['Filtry', [{ icon: 'x', title: 'Wyłącz wszystkie filtry', run: clearFilters }]]);
+    } else if (scope === '@') {
+      const items = [];
+      S.workspaces.forEach((w2, i) => {
+        const m = hit(w2.name);
+        if (m) items.push({ emoji: w2.icon, title: w2.name, hits: m.hits, kbd: 'Alt+' + (i + 1), hint: w2.id === ws().id ? 'aktywna' : '', run: () => switchWs(w2.id) });
+      });
+      if (!S.global.workspacesOn) items.push({ icon: 'layers', title: 'Przestrzenie robocze – ustawienia', sub: 'Osobne układy, np. Praca i Hobby', run: () => openSettings('workspaces') });
+      groups.push(['Przestrzenie', items]);
+    } else if (scope === '/') {
+      const fs = [];
+      for (const { node } of bm.allFolders()) {
+        const m = words.length ? matchNode(bm.folderTitle(node), '', words) : { s: 0, hits: null };
+        if (m) fs.push({ ...folderItem(node, m.hits), s: m.s });
+      }
+      if (words.length) { fs.sort((a, b) => b.s - a.s); relevant(fs); }
+      groups.push(['Foldery', fs.slice(0, 30), fs.length > 30 ? fs.length - 30 : 0]);
+    }
 
     // adres wpisany wprost
     if (!cmdOnly && /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(raw)) {
@@ -191,7 +232,7 @@ export function openPalette(initial = '') {
       ]]);
     }
 
-    if (!cmdOnly) {
+    if (!cmdOnly && scope) { /* zakres #, @ albo / – tylko jego wyniki */ } else if (!cmdOnly) {
       if (!words.length) {
         const visited = bm.allBookmarks().filter((b) => S.visits[b.id]).sort((a, b) => S.visits[b.id] - S.visits[a.id]).slice(0, 6);
         const recent = [...bm.allBookmarks()].sort((a, b) => (b.dateAdded || 0) - (a.dateAdded || 0)).slice(0, visited.length ? 3 : 6);
@@ -215,11 +256,16 @@ export function openPalette(initial = '') {
         fs.sort((a, b) => b.s - a.s);
         relevant(fs);
         if (fs.length) groups.push(['Foldery', fs.slice(0, 5)]);
+        if (bms.length > 1) groups.push(['Tablica', [{ icon: 'filter', title: `Pokaż wszystkie pasujące na tablicy (${bms.length})`, sub: 'Filtruje tablicę – Esc wyłącza', run: () => showOnBoard(raw) }]]);
+      }
+      if (!words.length) {
+        const tip = (pfx, title, ic) => ({ icon: ic, title, kbd: pfx, keep: true, run: () => { input.value = pfx; sel = 0; build(); input.focus(); } });
+        groups.push(['Zakresy', [tip('>', 'Tylko polecenia', 'zap'), tip('#', 'Tagi, kolory i ulubione', 'tag'), tip('@', 'Przestrzenie robocze', 'layers'), tip('/', 'Foldery', 'folder')]]);
       }
     }
 
     const cmds = [];
-    for (const c of commands()) {
+    if (scope && !cmdOnly) { /* bez poleceń w zakresach */ } else for (const c of commands()) {
       if (!words.length) { if (cmdOnly || cmds.length < 4) cmds.push(c); continue; }
       const m = matchNode(c.title, '', words);
       if (m) cmds.push({ ...c, hits: m.hits, s: m.s });
@@ -230,7 +276,7 @@ export function openPalette(initial = '') {
     }
     if (cmds.length) groups.push(['Polecenia', cmds.slice(0, cmdOnly ? 40 : 6)]);
 
-    if (raw && !cmdOnly) {
+    if (raw && !scope) {
       groups.push(['Sieć', [{ icon: 'globe', title: `Szukaj „${raw}” w sieci`, sub: 'Brave Search', run: (how) => bm.openUrl('https://search.brave.com/search?q=' + encodeURIComponent(raw), how || 'current') }]]);
     }
 
@@ -249,7 +295,7 @@ export function openPalette(initial = '') {
           onMousemove: () => { if (sel !== i) { sel = i; mark(); } },
           onMousedown: (e) => { e.preventDefault(); sel = i; run(e.ctrlKey || e.metaKey ? 'bg' : null); },
         },
-        h('span', { class: 'pal-ico' }, it.node ? nodeIcon(it.node, 18) : it.emoji ? h('span', { class: 'emoji' }, it.emoji) : icon(it.icon, 17)),
+        h('span', { class: 'pal-ico' }, it.node ? nodeIcon(it.node, 18) : it.emoji ? h('span', { class: 'emoji' }, it.emoji) : it.swatch ? h('i', { class: 'pal-swatch', style: { background: it.swatch } }) : icon(it.icon, 17)),
         h('span', { class: 'pal-text' },
           h('span', { class: 'pal-title' }, marked(it.title, it.hits)),
           it.sub ? h('span', { class: 'pal-sub' }, it.sub) : null),
@@ -302,6 +348,7 @@ export function openPalette(initial = '') {
   function run(how) {
     const it = results[sel];
     if (!it) return;
+    if (it.keep) return it.run();
     m.close();
     if (how === 'reveal' && it.reveal) it.reveal();
     else it.run(how);
@@ -331,6 +378,14 @@ export function openPalette(initial = '') {
   open = { input, m };
   build();
   setTimeout(() => { input.focus(); input.select(); }, 0);
+}
+
+/** Filtruje tablicę wpisanym tekstem (jak pole wyszukiwania). */
+function showOnBoard(text) {
+  ui.query = text;
+  const s = document.getElementById('search');
+  if (s) s.value = text;
+  rerender();
 }
 
 /** Pokazuje element w jego folderze: przełącza na galerię/kolumnę, przewija i podświetla. */

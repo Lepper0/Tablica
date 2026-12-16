@@ -8,13 +8,14 @@ import * as bm from '../lib/bm.js';
 import { domain, copyText, escapeHtml, relTime, fmtDateTime, uid } from '../lib/util.js';
 import { ui, rerender, markAnim, applyAnim } from '../app.js';
 import { popover, openMenu, seg, toggle, stepper, colorDots, toast, modal, confirmDialog, closeAllPopovers } from './kit.js';
-import { nodeIcon, itemMenu, clearSelection, matches, openAllIn, togglePin } from './items.js';
+import { nodeIcon, itemMenu, clearSelection, matches, openAllIn, togglePin, activeFilterCount, clearFilters, COLOR_NAMES, treeText } from './items.js';
 import {
   newBookmarkDialog, newFolderDialog, rootPicker, tagsDialog, moveDialog, deleteWithUndo,
   reminderDialog, upcomingReminders, removeReminder, tagChip,
 } from './dialogs.js';
 import { autoArrange, openFolder } from './views.js';
-import { addLane, setBoardCols } from './lanes.js';
+import { addLane, setBoardCols, lanesOn } from './lanes.js';
+import { addWidget } from './sidebar.js';
 import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { openSettings } from './settings.js';
@@ -88,6 +89,7 @@ export function renderHeader() {
     hbtn(S.global.privacy ? 'eyeOff' : 'eye', S.global.privacy ? 'Tryb prywatny: włączony (rozmyte tytuły)' : 'Tryb prywatny (rozmyj tytuły)', () => { S.global.privacy = !S.global.privacy; commit('global'); }, { active: S.global.privacy }),
     hbtn('palette', 'Wygląd', (e) => appearancePopover(e.currentTarget)),
     hbtn('tag', 'Tagi', (e) => tagsPopover(e.currentTarget), { active: !!S.global.tagFilter }),
+    hbtn('filter', 'Filtry: ulubione i kolor', (e) => filterPopover(e.currentTarget), { active: !!(S.global.colorFilter || S.global.favFilter) }),
     h('span', { class: 'hdr-sep' }),
     hbtn('sessions', 'Sesje kart', () => openSessions()),
     hbtn('checkSquare', ui.selectMode ? 'Zakończ zaznaczanie (Esc)' : 'Zaznaczanie wielu (S)', () => { ui.selectMode = !ui.selectMode; if (!ui.selectMode) ui.selection.clear(); rerender(); }, { active: ui.selectMode }),
@@ -96,7 +98,7 @@ export function renderHeader() {
   );
   const sortLabel = { manual: 'Ręcznie', name: 'Nazwa', date: 'Data' }[w.sort.mode];
   right.replaceChildren(
-    S.global.tagFilter ? activeTagChip() : null,
+    ...filterChips(),
     h('button', { class: 'pill-btn', 'data-tip': 'Sortowanie', onClick: (e) => sortPopover(e.currentTarget) }, icon('sort', 15), sortLabel, icon('chevronDown', 14)),
     hbtn('panelRight', S.global.sidebar.open ? 'Ukryj panel boczny (B)' : 'Pokaż panel boczny (B)', () => { S.global.sidebar.open = !S.global.sidebar.open; commit('global'); }, { active: S.global.sidebar.open }),
     h('span', { class: 'hdr-sep' }),
@@ -109,6 +111,52 @@ function activeTagChip() {
   const t = S.tags.find((x) => x.id === S.global.tagFilter);
   if (!t) return null;
   return h('button', { class: 'chip active', style: { '--c': t.color }, 'data-tip': 'Wyłącz filtr tagu', onClick: () => { S.global.tagFilter = null; commit('global'); } }, h('i', { class: 'chip-dot' }), '#' + t.name, icon('x', 12));
+}
+
+export const colorName = (hex) => {
+  const i = FOLDER_COLORS.findIndex((c) => c.toLowerCase() === String(hex).toLowerCase());
+  return i >= 0 ? COLOR_NAMES[i] : 'własny kolor';
+};
+
+/** Aktywne filtry jako chipy w nagłówku (klik wyłącza), plus „Wyczyść”, gdy jest ich kilka. */
+function filterChips() {
+  const g = S.global;
+  const out = [activeTagChip()];
+  if (g.colorFilter) out.push(h('button', { class: 'chip active', style: { '--c': g.colorFilter }, 'data-tip': 'Wyłącz filtr koloru', onClick: () => { g.colorFilter = null; commit('global'); } }, h('i', { class: 'chip-dot' }), colorName(g.colorFilter), icon('x', 12)));
+  if (g.favFilter) out.push(h('button', { class: 'chip active', 'data-tip': 'Pokaż wszystkie, nie tylko ulubione', onClick: () => { g.favFilter = false; commit('global'); } }, icon('star', 12), 'Ulubione', icon('x', 12)));
+  if (activeFilterCount() > 1) out.push(h('button', { class: 'chip', 'data-tip': 'Wyłącz wszystkie filtry (Esc)', onClick: clearFilters }, 'Wyczyść', icon('x', 12)));
+  return out.filter(Boolean);
+}
+
+/** Kolory użyte w zakładkach: najpierw te z listy, potem własne. */
+function usedColors() {
+  const used = new Set(Object.values(S.meta).map((m) => (m.color || '').toLowerCase()).filter(Boolean));
+  const base = FOLDER_COLORS.filter((c) => used.has(c.toLowerCase()));
+  const custom = [...used].filter((c) => !FOLDER_COLORS.some((f) => f.toLowerCase() === c));
+  return [...base, ...custom];
+}
+
+function filterPopover(anchor) {
+  const box = h('div', { class: 'pop-pad', style: { width: '300px' } });
+  function paint() {
+    const g = S.global;
+    const colors = usedColors();
+    box.replaceChildren(
+      h('div', { class: 'cm-row' }, h('span', { class: 'grow' }, icon('star', 15), ' Tylko ulubione'), toggle(!!g.favFilter, (v) => { g.favFilter = v; commit('global'); paint(); })),
+      h('div', { class: 'cm-sep' }),
+      h('div', { class: 'cm-label' }, 'Kolor zakładki'),
+      colors.length
+        ? h('div', { class: 'filter-colors' }, colors.map((c) => h('button', {
+            class: ['filter-color', g.colorFilter && g.colorFilter.toLowerCase() === c.toLowerCase() && 'on'],
+            style: { '--c': c },
+            'data-tip': colorName(c),
+            onClick: () => { g.colorFilter = g.colorFilter && g.colorFilter.toLowerCase() === c.toLowerCase() ? null : c; commit('global'); paint(); },
+          })))
+        : h('p', { class: 'muted small' }, 'Żadna zakładka nie ma jeszcze koloru – ustawisz go w okienku zakładki.'),
+      activeFilterCount() ? h('button', { class: 'btn ghost wide', style: { marginTop: '10px' }, onClick: () => { clearFilters(); paint(); } }, icon('x', 14), 'Wyłącz wszystkie filtry') : null);
+  }
+  paint();
+  popover(anchor, box, { placement: 'bottom-start' });
 }
 
 /* ---------------- Miejsca: przestrzenie i przypięte (wyłączone / w pasku / w nagłówku) ---------------- */
@@ -385,6 +433,7 @@ function newMenu(anchor) {
   openMenu(anchor, [
     { icon: 'bookmarkPlus', label: 'Nowa zakładka', kbd: 'N', run: () => newBookmarkDialog(target) },
     { icon: 'folderPlus', label: 'Nowy folder', run: () => newFolderDialog(target) },
+    { icon: 'note', label: 'Notatka', run: () => (lanesOn(w) ? addWidget('notes', { board: true }) : addWidget('notes')) },
     { icon: 'columns', label: 'Nowa kolumna', run: () => ((w.board.style || 'lanes') === 'lanes' ? addLane((w.lanes || []).length) : newFolderDialog(w.rootId, { title: 'Nowa kolumna' })) },
     '-',
     { icon: 'download', label: 'Zapisz otwarte karty do folderu…', run: () => saveCurrentTabs({ asFolder: true }) },
@@ -491,7 +540,7 @@ export function renderBulkbar() {
     h('button', { class: 'btn sm', disabled: dis, onClick: () => bm.openMany(urls.map((u) => u.url), { title: 'Zaznaczone' }) }, icon('external', 14), 'Otwórz'),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => moveDialog(ids) }, icon('move', 14), 'Przenieś'),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => tagsDialog(ids) }, icon('tag', 14), 'Tagi'),
-    h('button', { class: 'btn sm', disabled: dis, onClick: (e) => copyMenu(e.currentTarget, urls) }, icon('copy', 14), 'Kopiuj jako', icon('chevronUp', 12)),
+    h('button', { class: 'btn sm', disabled: dis, onClick: (e) => copyMenu(e.currentTarget, urls, nodes) }, icon('copy', 14), 'Kopiuj jako', icon('chevronUp', 12)),
     h('button', { class: 'btn sm', disabled: dis, onClick: () => bulkRename(ids) }, icon('edit', 14), 'Zmień nazwy'),
     h('button', { class: 'btn sm danger', disabled: dis, onClick: async () => { await deleteWithUndo(ids); ui.selection.clear(); rerender(); } }, icon('trash', 14), 'Usuń'),
     h('button', { class: 'icon-btn', 'data-tip': 'Zakończ (Esc)', onClick: clearSelection }, icon('x', 16)));
@@ -502,7 +551,7 @@ function selectAllVisible() {
   rerender();
 }
 
-function copyMenu(anchor, nodes) {
+function copyMenu(anchor, nodes, picked = nodes) {
   const run = async (fmt) => {
     let text;
     if (fmt === 'md') text = nodes.map((n) => `- [${(n.title || n.url).replace(/[[\]]/g, '')}](${n.url})`).join('\n');
@@ -516,6 +565,7 @@ function copyMenu(anchor, nodes) {
     { label: 'Markdown', run: () => run('md') },
     { label: 'HTML', run: () => run('html') },
     { label: 'CSV', run: () => run('csv') },
+    { label: 'Drzewo (z folderami)', run: async () => { await copyText(treeText(picked)); toast('Skopiowano jako drzewo', { icon: 'check' }); } },
     { label: 'Same adresy', run: () => run('urls') },
   ], { placement: 'top-start' });
 }

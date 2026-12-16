@@ -166,6 +166,19 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 18.3 Dopasowanie zakładek po folderze i adresie, tworzenie brakujących, przepisanie wszystkich numerów zakładek (układ, sekcje, tagi, kolory, przypięte, przypomnienia, odwiedziny)
 - [x] 18.4 Zrzut przed wczytaniem (cofnięcie w „Automatyczne zrzuty”)
 
+## Faza 19 – Pomysły z porównania z Pikamarkiem (wersja 2.5, zrobione)
+
+- [x] 19.1 Okienko pod ikoną: szukanie, „Zapisz tę kartę” z folderem, „Zapisana w …” (przenieś / kopia), wszystkie karty, 8 ostatnich
+- [x] 19.2 Skrót „Otwórz Tablicę” (commands) i zwykła nowa karta (tylko Chrome)
+- [x] 19.3 Notatki i widżety w kolumnach tablicy (przeciąganie, sekcje, kolor, lista w notatce)
+- [x] 19.4 Widżety: odliczanie, licznik, podręczne teksty, ramka na zdjęcia, daty roczne; Pomodoro w minutniku
+- [x] 19.5 Paleta: zakresy #, @, /, „Pokaż wszystkie pasujące na tablicy”
+- [x] 19.6 Filtr koloru i ulubionych, chipy aktywnych filtrów
+- [x] 19.7 Przeciąganie: nowa kolumna z krawędzi, otwieranie folderów po przytrzymaniu, kilka linków → nowy folder
+- [x] 19.8 Szukanie w folderze galerii, kopiowanie jako drzewo
+- [x] 19.9 Czcionka, gradient z dwóch kolorów, ziarno
+- [ ] 19.10 Samouczek, przypominajka o kopii, kopie wielu urządzeń w folderze, dymek przypomnienia, języki, Firefox
+
 ## Poprawki
 
 - [x] 2.1.1: sekcja przejmuje układ folderu (i odwrotnie) – zaznaczenie kilku folderów nie przestawia kafelków

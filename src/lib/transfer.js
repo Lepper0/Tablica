@@ -231,7 +231,7 @@ const VIRTUAL_KEYS = new Set(['all', 'root', 'favorites', 'recent', 'visited']);
 
 /** Przepisuje wszystkie odwołania do zakładek w danych Tablicy według mapy (nieznane znikają). */
 export function remapData(data, map) {
-  const id = (x) => (VIRTUAL_KEYS.has(x) ? x : map.get(x));
+  const id = (x) => (VIRTUAL_KEYS.has(x) || String(x).startsWith('w:') ? x : map.get(x));
   const ids = (arr) => (arr || []).map(id).filter(Boolean);
   const keys = (obj, fn = id) => {
     const out = {};
@@ -258,6 +258,7 @@ export function remapData(data, map) {
     nw.layout = layout(w.layout);
     nw.collapsed = keys(w.collapsed, sectionKey);
     nw.openSubs = keys(w.openSubs);
+    nw.widgets = (w.widgets || []).map((wd) => (wd.group ? { ...wd, group: id(wd.group) || undefined } : wd));
     nw.rootLayouts = {};
     for (const [k, v] of Object.entries(w.rootLayouts || {})) {
       const nk = id(k);

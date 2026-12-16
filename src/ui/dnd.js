@@ -8,10 +8,42 @@ import * as bm from '../lib/bm.js';
 import { ui } from '../app.js';
 import { toast } from './kit.js';
 import { moveUndo } from './dialogs.js';
-import { placeInLane, moveLane } from './lanes.js';
+import { placeInLane, moveLane, addLane, reconcileLanes, laneHome } from './lanes.js';
 
 let drag = null; // { type: 'node', ids } | { type: 'section', key }
 let mark = null; // { el, pos }
+let spring = null; // { el, t } – otwieranie zamkniętego folderu po przytrzymaniu nad nim
+
+/** Klasa na <body> w trakcie przeciągania – pokazuje paski „nowa kolumna”. */
+const dndOn = (on) => document.body.classList.toggle('dnd-on', on);
+
+function cancelSpring() {
+  if (spring) clearTimeout(spring.t);
+  spring = null;
+}
+
+/** Przytrzymanie nad zwiniętym folderem w kolumnie otwiera go (po 0,7 s). */
+function armSpring(t) {
+  const el = t.el;
+  if (t.pos !== 'into' || !el.dataset.folder) return cancelSpring();
+  const id = el.dataset.folderId || el.dataset.id;
+  const w = ws();
+  const closedBlock = el.classList.contains('lane-folder') && el.classList.contains('collapsed');
+  const closedSub = !el.classList.contains('lane-folder') && el.closest('.lane-folder-body') && !w.openSubs[id];
+  if (!id || (!closedBlock && !closedSub)) return cancelSpring();
+  if (spring?.el === el) return;
+  cancelSpring();
+  spring = {
+    el,
+    t: setTimeout(() => {
+      spring = null;
+      if (!drag && !document.body.classList.contains('dnd-on')) return;
+      if (closedBlock) delete w.collapsed[id];
+      else w.openSubs[id] = true;
+      commit('workspaces');
+    }, 700),
+  };
+}
 
 function clearMark() {
   $$('.drop-before, .drop-after, .drop-into').forEach((el) => el.classList.remove('drop-before', 'drop-after', 'drop-into'));
@@ -57,6 +89,10 @@ function nodeTarget(e) {
     }
     return { el: t, pos: 'into' };
   }
+  if (kind === 'lanegap') {
+    if (drag && drag.type !== 'node' && drag.type !== 'vkey') return null;
+    return { el: t, pos: 'into' };
+  }
   if (kind === 'folder' || kind === 'ws') {
     const fid = t.dataset.folderId;
     if (!fid) return null;
@@ -79,6 +115,7 @@ function sectionTarget(e) {
 
 function destination(t) {
   const el = t.el;
+  if (el.dataset.drop === 'lanegap') return { newLane: Number(el.dataset.gapAt), group: el.dataset.group || undefined };
   if (el.dataset.drop === 'lane') return { lane: Number(el.dataset.lane), pos: Infinity };
   if (el.dataset.drop === 'laneitem' && t.pos !== 'into') return { lane: Number(el.dataset.lane), pos: Number(el.dataset.pos) + (t.pos === 'after' ? 1 : 0) };
   if (el.dataset.drop === 'laneitem') return { parentId: el.dataset.folderId || el.dataset.id };
@@ -115,6 +152,7 @@ export function setupDnD() {
       return;
     }
     if (vkey) {
+      dndOn(true);
       drag = { type: 'vkey', ids: [vkey.dataset.dragVkey] };
       vkey.closest('.lane-block')?.classList.add('dragging');
       e.dataTransfer.effectAllowed = 'move';
@@ -123,6 +161,7 @@ export function setupDnD() {
       return;
     }
     if (item) {
+      dndOn(true);
       const id = item.dataset.dragId;
       const ids = ui.selection.has(id) && ui.selection.size > 1 ? [...ui.selection] : [id];
       drag = { type: 'node', ids };
@@ -146,7 +185,22 @@ export function setupDnD() {
     }
   });
 
+  // zakończenie przeciągania także wtedy, gdy przeciągany element zniknął z DOM (np. po otwarciu folderu)
+  const endDrag = () => {
+    if (!drag && !document.body.classList.contains('dnd-on')) return;
+    drag = null;
+    cancelSpring();
+    dndOn(false);
+    stopScroll();
+    clearMark();
+    $$('.dragging').forEach((el) => el.classList.remove('dragging'));
+  };
+  document.addEventListener('mousemove', (e) => { if (!e.buttons && (drag || document.body.classList.contains('dnd-on'))) endDrag(); });
+  document.addEventListener('dragenter', (e) => { if (external(e)) dndOn(true); });
+
   document.addEventListener('dragend', () => {
+    dndOn(false);
+    cancelSpring();
     drag = null;
     stopScroll();
     clearMark();
@@ -159,15 +213,21 @@ export function setupDnD() {
     const t = drag?.type === 'section' ? sectionTarget(e) : drag?.type === 'lane' ? laneTarget(e) : nodeTarget(e);
     if (!t) {
       clearMark();
+      cancelSpring();
       return;
     }
     e.preventDefault();
     e.dataTransfer.dropEffect = drag ? 'move' : 'copy';
     setMark(t.el, t.pos);
+    if (drag?.type === 'node' || !drag) armSpring(t);
   });
 
   document.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget || !document.contains(e.relatedTarget)) clearMark();
+    if (!e.relatedTarget || !document.contains(e.relatedTarget)) {
+      clearMark();
+      cancelSpring();
+      if (!drag) dndOn(false);  // link z zewnątrz wyjechał poza okno
+    }
   });
 
   document.addEventListener('drop', async (e) => {
@@ -176,6 +236,8 @@ export function setupDnD() {
     if (!t) return;
     e.preventDefault();
     clearMark();
+    cancelSpring();
+    dndOn(false);
     stopScroll();
     drag = null;
 
@@ -188,10 +250,44 @@ export function setupDnD() {
       return;
     }
     const dest = destination(t);
+    if (dest.newLane != null) {
+      // upuszczenie na krawędź kolumny: nowa kolumna w tym miejscu
+      const w = ws();
+      const before = reconcileLanes(w).length;
+      addLane(dest.newLane, dest.group);
+      if (reconcileLanes(w).length === before) return;  // limit kolumn
+      const lane = w.lanes[dest.newLane];
+      let ids = d?.ids;
+      if (!d) {
+        const links = linksFrom(e.dataTransfer);
+        if (!links.length) return;
+        ids = [];
+        await bm.batch(async () => {
+          for (const l of links) ids.push((await bm.createBookmark({ parentId: laneHome(lane, w), title: l.title, url: l.url }, { applyTidy: true })).id);
+        });
+      }
+      await placeInLane(ids, dest.newLane, 0, { silent: true });
+      toast('Nowa kolumna', { icon: 'columns' });
+      return;
+    }
     if (dest.lane != null) {
       if (!d) {
         const links = linksFrom(e.dataTransfer);
         if (!links.length) return;
+        if (links.length > 1 && t.el.dataset.drop === 'lane') {
+          // kilka linków upuszczonych na pustą część kolumny: razem w nowym folderze
+          const w = ws();
+          const lane = reconcileLanes(w)[dest.lane];
+          const d2 = new Date();
+          let folder;
+          await bm.batch(async () => {
+            folder = await bm.createFolder(laneHome(lane, w), `Linki ${d2.toLocaleDateString('pl-PL')} ${d2.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`);
+            for (const l of links) await bm.createBookmark({ parentId: folder.id, title: l.title, url: l.url }, { applyTidy: true });
+          });
+          await placeInLane([folder.id], dest.lane, Infinity, { silent: true });
+          toast(`Dodano ${links.length} linków w nowym folderze`, { icon: 'folderPlus' });
+          return;
+        }
         const created = [];
         await bm.batch(async () => {
           for (const l of links) created.push(await bm.createBookmark({ parentId: ws().rootId, title: l.title, url: l.url }, { applyTidy: true }));

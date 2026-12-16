@@ -1,0 +1,24 @@
+/* Okienko pod ikoną rozszerzenia */
+body.popup { opacity: 1; height: auto; width: 380px; min-height: 120px; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+#popup { display: flex; flex-direction: column; }
+.pp-search { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; }
+.pp-search .input { flex: 1; height: 36px; }
+.pp-list { display: flex; flex-direction: column; padding: 0 6px 6px; max-height: 280px; overflow: auto; }
+.pp-cap { padding: 6px 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pp-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; border: 0; background: transparent; color: inherit; text-align: left; width: 100%; }
+.pp-row.active, .pp-row:hover { background: var(--hover); }
+.pp-row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pp-row .t b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-row .t small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-empty { padding: 14px; color: var(--muted); text-align: center; }
+.pp-save { border-top: 1px solid var(--border); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pp-save .pp-h { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.pp-save .pp-h small { font-weight: 400; color: var(--muted); }
+.pp-save .input, .pp-save select { width: 100%; height: 32px; }
+.pp-actions { display: flex; gap: 8px; }
+.pp-actions .btn { flex: 1; justify-content: center; }
+.pp-saved { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(16, 185, 129, .1); border: 1px solid rgba(16, 185, 129, .35); }
+.pp-saved span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-foot { display: flex; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+.pp-foot .btn { flex: 1; justify-content: center; }
+.pp-note { color: var(--muted); font-size: 12px; }

@@ -32,8 +32,11 @@ export const DEFAULT_GLOBAL = {
   // wsPlace / pinPlace: off | toolbar | header – ustawiane przy starcie (migracja ze starych przełączników)
   trash: { days: 7, max: 50 },
   backup: { daily: true, lastExport: 0, lastMirror: 0, mirror: false },
-  updates: { auto: true },  // codzienne sprawdzanie nowej wersji na GitHubie
+  updates: { auto: true },
+  newTabPage: 'tablica',  // tablica | browser – zwykła nowa karta (tylko Chrome)  // codzienne sprawdzanie nowej wersji na GitHubie
   tagFilter: null,
+  colorFilter: null,     // kolor zakładki (hex) – pokaż tylko zakładki w tym kolorze
+  favFilter: false,      // pokaż tylko ulubione
 };
 
 export const WS_DEFAULTS = {
@@ -55,7 +58,12 @@ export const WS_DEFAULTS = {
     folderAlpha: 0,
     parallax: false,
     blur: 0,
+    gA: '',               // gradient: kolor początkowy ('' = akcent)
+    gB: '',               // gradient: kolor końcowy
+    gAngle: 135,
+    grain: false,         // ziarno (wygładza przejścia kolorów)
   },
+  font: 'sans',           // sans | mono | serif
   // widok
   view: 'board',          // board | centered | gallery
   board: { style: 'lanes', rowStyle: 'standard', captions: false, clock: true, width: 'wide', cols: 4 },

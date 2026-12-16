@@ -21,8 +21,23 @@ export function queryWords() {
 }
 
 export function filterActive() {
-  return queryWords().length > 0 || !!S.global.tagFilter;
+  const g = S.global;
+  return queryWords().length > 0 || !!g.tagFilter || !!g.colorFilter || !!g.favFilter;
 }
+
+/** Ile filtrów (poza wyszukiwaniem) jest włączonych. */
+export const activeFilterCount = () => [S.global.tagFilter, S.global.colorFilter, S.global.favFilter].filter(Boolean).length;
+
+/** Wyłącza filtry tagu, koloru i ulubionych (wyszukiwanie zostaje). */
+export function clearFilters() {
+  S.global.tagFilter = null;
+  S.global.colorFilter = null;
+  S.global.favFilter = false;
+  commit('global');
+}
+
+/** Nazwy kolorów (kolejność jak FOLDER_COLORS) – do filtra i palety. */
+export const COLOR_NAMES = ['czerwony', 'pomarańczowy', 'żółty', 'limonkowy', 'zielony', 'morski', 'niebieski', 'fioletowy', 'różowy', 'brązowy', 'szary'];
 
 /** Element schowany z tablicy (Ukryj / H). Pokazywany tylko, gdy włączono „Pokazuj ukryte”. */
 export function isHidden(id) {
@@ -34,6 +49,8 @@ export function matches(node) {
   if (isHidden(node.id)) return false;
   const meta = getMeta(node.id);
   if (S.global.tagFilter && !(meta.tags || []).includes(S.global.tagFilter)) return false;
+  if (S.global.colorFilter && (meta.color || '').toLowerCase() !== S.global.colorFilter.toLowerCase()) return false;
+  if (S.global.favFilter && !meta.fav) return false;
   const words = queryWords();
   if (!words.length) return true;
   const tagNames = tagsOf(node.id).map((t) => '#' + t.name.toLowerCase()).join(' ');
@@ -398,3 +415,18 @@ export function clearSelection() {
 }
 
 export { setMeta };
+
+/** Elementy (zakładki i foldery z całą zawartością) jako zagnieżdżona lista Markdown. */
+export function treeText(nodes) {
+  const lines = [];
+  const walk = (n, depth) => {
+    const pad = '  '.repeat(depth);
+    if (n.url) lines.push(`${pad}- [${(n.title || n.url).replace(/[[\]]/g, '')}](${n.url})`);
+    else {
+      lines.push(`${pad}- **${bm.folderTitle(n)}**`);
+      for (const c of n.children || []) if (!isHidden(c.id) || S.global.showHidden) walk(c, depth + 1);
+    }
+  };
+  for (const n of nodes) walk(n, 0);
+  return lines.join('\n');
+}

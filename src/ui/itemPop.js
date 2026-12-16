@@ -8,7 +8,7 @@ import * as bm from '../lib/bm.js';
 import { uid, domain, copyText, normalizeUrl, shortenTitle, cleanUrl } from '../lib/util.js';
 import { ui, markAnim, undoable } from '../app.js';
 import { popover, openMenu, toast, colorDots } from './kit.js';
-import { nodeIcon, togglePin, openAllIn, toggleSelect } from './items.js';
+import { nodeIcon, togglePin, openAllIn, toggleSelect, treeText } from './items.js';
 import { commentDialog, reminderDialog, reminderFor, nodeIconPicker, moveDialog, deleteWithUndo, newBookmarkDialog, newFolderDialog, tagChip } from './dialogs.js';
 import { sortFolder } from './tidy.js';
 import { laneCanArrange, laneArrange } from './lanes.js';
@@ -226,6 +226,7 @@ export function itemPopover(node, anchor, { focus = false } = {}) {
     ? [
         { icon: 'external', label: `Otwórz wszystkie (${bm.countIn(node)})`, run: () => openAllIn(id) },
         { icon: 'windowNew', label: 'Otwórz wszystkie w nowym oknie', run: () => openAllIn(id, { newWindow: true }) },
+        { icon: 'copy', label: 'Kopiuj jako drzewo (Markdown)', run: async () => { await copyText(treeText([node])); toast('Skopiowano jako drzewo', { icon: 'check', timeout: 2000 }); } },
         '-',
         { icon: 'bookmarkPlus', label: 'Nowa zakładka tutaj…', run: () => newBookmarkDialog(id) },
         { icon: 'folderPlus', label: 'Nowy podfolder…', run: () => newFolderDialog(id) },

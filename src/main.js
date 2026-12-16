@@ -12,10 +12,12 @@ import { buildHeader, renderHeader, renderPinbar, renderMinibar, renderBulkbar, 
 import { renderBoard, renderGallery, clock, tickClocks, clockButton } from './ui/views.js';
 import { renderSidebar, tickWidgets } from './ui/sidebar.js';
 import { openSettings } from './ui/settings.js';
-import { filterActive, clearSelection, itemMenu } from './ui/items.js';
+import { filterActive, clearSelection, itemMenu, activeFilterCount, clearFilters } from './ui/items.js';
 import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.js';
 import { autoMirror } from './ui/backup.js';
 import { showWhatsNew, autoCheck } from './ui/updates.js';
+import { maybeBrowserNewTab } from './lib/browser.js';
+import { datesToast } from './ui/widgets2.js';
 import { openPalette, currentTargetFolder } from './ui/palette.js';
 import { arrangeItem, setHidden } from './ui/itemPop.js';
 
@@ -25,7 +27,7 @@ let lastScene = null;
 let firstRender = true;
 
 function sceneKey(w) {
-  return [w.id, w.view, w.view === 'board' ? '' : ui.folder[w.id] || '', filterActive() ? 'f' : '', S.global.tagFilter || ''].join('|');
+  return [w.id, w.view, w.view === 'board' ? '' : ui.folder[w.id] || '', filterActive() ? 'f' : '', S.global.tagFilter || '', S.global.colorFilter || '', S.global.favFilter ? 'fav' : ''].join('|');
 }
 
 function render() {
@@ -57,7 +59,14 @@ function render() {
   stage.className = ['stage', 'view-' + w.view, 'rs-' + rowStyle, 'w-' + width, ui.selectMode && 'selecting', filterActive() && 'filtering'].filter(Boolean).join(' ');
   const showClock = (w.view === 'board' ? w.board.clock : w.view === 'centered' ? w.centered.clock : w.gallery.clock) && !filterActive();
   const content = w.view === 'board' ? renderBoard(w) : renderGallery(w, w.view);
+  // pisanie w notatce na tablicy: po odświeżeniu wróć kursorem w to samo miejsce
+  const typing = document.activeElement?.closest?.('#stage [data-widget]') && document.activeElement.matches('textarea, input:not([type=checkbox])') ? document.activeElement : null;
+  const keep = typing && { id: typing.closest('[data-widget]').dataset.widget, tag: typing.tagName.toLowerCase(), a: typing.selectionStart, b: typing.selectionEnd };
   stage.replaceChildren(h('div', { class: 'stage-inner' }, filterActive() ? null : clockButton(), showClock ? clock() : null, content));
+  if (keep) {
+    const el = stage.querySelector(`[data-widget="${CSS.escape(keep.id)}"] ${keep.tag}`);
+    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.b); } catch { /* np. pole liczbowe */ } }
+  }
   tickClocks();
   stage.scrollTop = sceneChanged && !firstRender ? 0 : scroll;
   applyEnter(stage);
@@ -164,6 +173,7 @@ function onKey(e) {
       document.getElementById('search').value = '';
       return rerender();
     }
+    if (activeFilterCount()) return clearFilters();
     if (document.activeElement?.closest?.('#stage')) document.activeElement.blur();
     return;
   }
@@ -318,6 +328,7 @@ function checkFired() {
 
 async function init() {
   await load();
+  if (await maybeBrowserNewTab(S.global)) return;  // użytkownik woli zwykłą nową kartę (Chrome)
   await bm.refresh();
   const defaultRoot = bm.get('1') ? '1' : bm.B.root.children[0].id;
   if (!S.workspaces.length) {
@@ -373,6 +384,7 @@ async function init() {
   trackTabs();
   autoMirror();
   showWhatsNew();
+  setTimeout(datesToast, 1500);
   setTimeout(autoCheck, 3000);
 }
 

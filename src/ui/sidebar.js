@@ -12,6 +12,9 @@ import { bookmarkRow, common, nodeIcon } from './items.js';
 import { reminderDialog, upcomingReminders } from './dialogs.js';
 import { remRow } from './header.js';
 import { openFolder } from './views.js';
+import { newWidgetDefaults, widgetMenuExtra, widgetBody2 } from './widgets2.js';
+import { FOLDER_COLORS } from '../lib/store.js';
+import { lanesOn, placeInLane, reconcileLanes } from './lanes.js';
 
 export const WIDGET_TYPES = [
   { type: 'clock', name: 'Zegar i strefy czasowe', icon: 'clock' },
@@ -20,7 +23,14 @@ export const WIDGET_TYPES = [
   { type: 'reminders', name: 'Przypomnienia', icon: 'bell' },
   { type: 'timer', name: 'Minutnik', icon: 'timer' },
   { type: 'calendar', name: 'Kalendarz', icon: 'calendar' },
+  { type: 'countdown', name: 'Odliczanie do daty', icon: 'flame' },
+  { type: 'counter', name: 'Licznik', icon: 'hash' },
+  { type: 'snippets', name: 'Podręczne teksty', icon: 'copy' },
+  { type: 'photo', name: 'Ramka na zdjęcia', icon: 'image' },
+  { type: 'dates', name: 'Daty roczne (urodziny)', icon: 'heart' },
 ];
+
+const RENAMABLE = ['notes', 'todo', 'timer', 'countdown', 'counter', 'snippets', 'photo', 'dates'];
 
 const saveQuiet = debounce(() => commit('workspaces', { render: false }), 400);
 
@@ -77,40 +87,67 @@ function addWidgetMenu(anchor) {
   openMenu(anchor, WIDGET_TYPES.map((t) => ({ icon: t.icon, label: t.name, run: () => addWidget(t.type) })), { placement: 'bottom-start' });
 }
 
-export function addWidget(type) {
+/** Nowy widżet: w panelu bocznym albo (board) na tablicy, w kolumnie li. */
+export function addWidget(type, { board = false, li = 0 } = {}) {
   const w = ws();
   const base = { id: uid(), type };
+  if (board) base.place = 'board';
   if (type === 'notes') Object.assign(base, { title: 'Notatki', text: '' });
   if (type === 'todo') Object.assign(base, { title: 'Do zrobienia', items: [] });
   if (type === 'timer') Object.assign(base, { label: 'Minutnik', duration: 25 * 60, remaining: 25 * 60, running: false });
   if (type === 'clock') Object.assign(base, { zones: [] });
+  Object.assign(base, newWidgetDefaults(type));
   w.widgets.unshift(base);
   markAnim('w:' + base.id);
+  if (board) {
+    const lane = reconcileLanes(w)[li];
+    if (lane?.group) base.group = lane.group;
+    placeInLane(['w:' + base.id], li, 0, { silent: true });
+    return base;
+  }
   S.global.sidebar.open = true;
   S.global.sidebar.tab = 'widgets';
   commit(['workspaces', 'global']);
+  return base;
 }
 
 function widgetsView() {
   const w = ws();
-  if (!w.widgets.length) {
+  const list = w.widgets.filter((wd) => !(wd.place === 'board' && lanesOn(w)));
+  if (!list.length) {
     return emptyArt('widgets', 'Brak widżetów', 'Zegar ze strefami, notatki, lista zadań, minutnik i kalendarz.',
       h('button', { class: 'btn', onClick: (e) => addWidgetMenu(e.currentTarget) }, icon('plus', 15), 'Dodaj widżet'), { small: true });
   }
-  return w.widgets.map((wd, i) => widgetCard(wd, i));
+  return list.map((wd) => widgetCard(wd, w.widgets.indexOf(wd)));
 }
 
-function widgetCard(wd, i) {
+const COLOR_LABELS = ['Czerwony', 'Pomarańczowy', 'Żółty', 'Limonkowy', 'Zielony', 'Morski', 'Niebieski', 'Fioletowy', 'Różowy', 'Brązowy', 'Szary'];
+
+function colorMenu(anchor, wd) {
+  openMenu(anchor, [
+    { icon: 'x', label: 'Bez koloru', run: () => { delete wd.color; commit('workspaces'); } },
+    ...FOLDER_COLORS.map((c, k) => ({ icon: 'palette', label: COLOR_LABELS[k], run: () => { wd.color = c; commit('workspaces'); } })),
+  ], { placement: 'bottom-end' });
+}
+
+/** Karta widżetu – w panelu bocznym albo (opts.board = { li, pos }) w kolumnie tablicy. */
+export function widgetCard(wd, i, { board = null } = {}) {
   const w = ws();
   const t = WIDGET_TYPES.find((x) => x.type === wd.type) || WIDGET_TYPES[0];
   const title = wd.title || t.name;
   const menuItems = [
-    (wd.type === 'notes' || wd.type === 'todo' || wd.type === 'timer') && { icon: 'edit', label: 'Zmień nazwę…', run: async () => {
+    ...widgetMenuExtra(wd),
+    RENAMABLE.includes(wd.type) && { icon: 'edit', label: 'Zmień nazwę…', run: async () => {
       const v = await formDialog({ title: 'Nazwa widżetu', fields: [{ name: 'n', label: 'Nazwa', value: wd.title || wd.label || t.name }] });
       if (v) { if (wd.type === 'timer') wd.label = v.n; else wd.title = v.n; commit('workspaces'); }
     } },
-    { icon: 'arrowUp', label: 'Wyżej', disabled: i === 0, run: () => moveWidget(i, -1) },
-    { icon: 'arrowDown', label: 'Niżej', disabled: i === w.widgets.length - 1, run: () => moveWidget(i, 1) },
+    wd.type === 'notes' && !wd.items && { icon: 'todo', label: 'Dodaj listę do odhaczania', run: () => { wd.items = []; commit('workspaces'); } },
+    { icon: 'palette', label: 'Kolor…', run: () => setTimeout(() => colorMenu(card.querySelector('.widget-head'), wd), 0) },
+    board
+      ? { icon: 'panelRight', label: 'Przenieś do panelu bocznego', run: () => { delete wd.place; delete wd.group; S.global.sidebar.open = true; S.global.sidebar.tab = 'widgets'; commit(['workspaces', 'global']); } }
+      : lanesOn(w) && { icon: 'columns', label: 'Przenieś na tablicę', run: () => { wd.place = 'board'; commit('workspaces'); } },
+    !board && { icon: 'arrowUp', label: 'Wyżej', disabled: i === 0, run: () => moveWidget(i, -1) },
+    !board && { icon: 'arrowDown', label: 'Niżej', disabled: i === w.widgets.length - 1, run: () => moveWidget(i, 1) },
     { icon: wd.collapsed ? 'expand' : 'collapse', label: wd.collapsed ? 'Rozwiń' : 'Zwiń', run: () => { wd.collapsed = !wd.collapsed; commit('workspaces'); } },
     '-',
     { icon: 'trash', label: 'Usuń widżet', danger: true, run: () => removeWidget(wd) },
@@ -121,8 +158,9 @@ function widgetCard(wd, i) {
     commit('workspaces');
   };
   const extra = wd.type === 'todo' && wd.items?.length ? h('span', { class: 'widget-meta' }, `${wd.items.filter((x) => x.done).length}/${wd.items.length}`) : null;
-  const card = h('div', { class: ['widget', 'w-' + wd.type, wd.collapsed && 'collapsed'], 'data-widget': wd.id },
-    h('div', { class: 'widget-head', draggable: 'true', 'data-drag-widget': wd.id, onDblclick: toggleCollapsed },
+  const dragAttrs = board ? { 'data-drag-vkey': 'w:' + wd.id } : { 'data-drag-widget': wd.id };
+  const card = h('div', { class: ['widget', 'w-' + wd.type, wd.collapsed && 'collapsed', board && 'on-board', wd.color && 'colored'], 'data-widget': wd.id, style: wd.color ? { '--wcolor': wd.color } : null },
+    h('div', { class: 'widget-head', draggable: 'true', ...dragAttrs, onDblclick: toggleCollapsed },
       icon(t.icon, 14), h('span', { class: 'widget-title' }, wd.type === 'timer' ? wd.label || title : title), extra,
       h('button', { class: 'icon-btn sm hover-only', 'data-tip': wd.collapsed ? 'Rozwiń' : 'Zwiń', onClick: toggleCollapsed }, icon(wd.collapsed ? 'chevronDown' : 'chevronUp', 14)),
       h('button', { class: 'icon-btn sm hover-only', onClick: (e) => openMenu(e.currentTarget, menuItems, { placement: 'bottom-end' }) }, icon('moreH', 15))),
@@ -205,7 +243,7 @@ function widgetBody(wd) {
     case 'timer': return timerW(wd);
     case 'calendar': return calendarW(wd);
     case 'clock': return clockW(wd);
-    default: return null;
+    default: return widgetBody2(wd);
   }
 }
 
@@ -214,7 +252,7 @@ function notesW(wd) {
   ta.value = wd.text || '';
   ta.addEventListener('input', () => { wd.text = ta.value; saveQuiet(); });
   ta.addEventListener('blur', () => commit('workspaces', { render: false }));
-  return ta;
+  return wd.items ? [ta, todoW(wd)] : ta;
 }
 
 function todoW(wd) {
@@ -236,7 +274,7 @@ function todoW(wd) {
     h('button', { class: 'icon-btn sm hover-only', onClick: (e) => { e.preventDefault(); wd.items = wd.items.filter((x) => x.id !== it.id); commit('workspaces', { render: false }); list.replaceChildren(...rows()); } }, icon('x', 12))), 'td:' + it.id, 'checked', 500), 'tn:' + it.id, 'pop-in', 350));
   const list = h('div', { class: 'todo-list' }, rows());
   const done = wd.items.filter((x) => x.done).length;
-  return [input, list, done ? h('button', { class: 'btn sm ghost', onClick: () => { wd.items = wd.items.filter((x) => !x.done); commit('workspaces'); } }, 'Usuń ukończone') : null];
+  return [input, list, wd.type === 'notes' && !wd.items.length ? h('button', { class: 'btn sm ghost', onClick: () => { delete wd.items; commit('workspaces'); } }, 'Usuń listę') : null, done ? h('button', { class: 'btn sm ghost', onClick: () => { wd.items = wd.items.filter((x) => !x.done); commit('workspaces'); } }, 'Usuń ukończone') : null];
 }
 
 function remindersW() {
@@ -260,29 +298,70 @@ function timerLeft(wd) {
   return wd.running ? (wd.endAt - Date.now()) / 1000 : wd.remaining ?? wd.duration;
 }
 
+/** Pomodoro: po końcu fazy przygotowuje następną (praca ↔ przerwa), bez startu. */
+function nextPhase(wd) {
+  wd.phase = wd.phase === 'break' ? 'focus' : 'break';
+  wd.duration = (wd.phase === 'break' ? wd.brk || 5 : wd.focus || 25) * 60;
+  wd.remaining = wd.duration;
+  wd.running = false;
+  wd.finishedAt = null;
+}
+
+function startTimer(wd) {
+  const alarm = `timer:${ws().id}:${wd.id}`;
+  if (!(wd.remaining > 0)) wd.remaining = wd.duration;
+  wd.endAt = Date.now() + wd.remaining * 1000;
+  wd.running = true;
+  wd.finishedAt = null;
+  chrome.alarms.create(alarm, { when: wd.endAt });
+  commit('workspaces');
+}
+
 function timerW(wd) {
   const w = ws();
   const alarm = `timer:${w.id}:${wd.id}`;
+  const pomo = wd.mode === 'pomodoro';
+  // faza skończyła się przy zamkniętej karcie (alarm w tle) – przygotuj następną
+  if (pomo && wd.finishedAt && !wd.running && wd.remaining === 0) { nextPhase(wd); commit('workspaces', { render: false }); }
   const finished = wd.finishedAt && !wd.running && wd.remaining === 0;
   const C = 2 * Math.PI * 54;
   const frac = Math.max(0, Math.min(1, timerLeft(wd) / (wd.duration || 1)));
   const disp = h('div', { class: ['timer-ring', wd.running && 'running', finished && 'finished'], 'data-wid': wd.id },
     h('div', { html: `<svg viewBox="0 0 120 120" width="100%" height="100%"><circle cx="60" cy="60" r="54" class="tr-bg"/><circle cx="60" cy="60" r="54" class="tr-fg" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(2)}" transform="rotate(-90 60 60)"/></svg>` }),
     h('div', { class: 'timer-display' }, fmtDur(timerLeft(wd))),
-    h('div', { class: 'timer-sub' }, finished ? 'Koniec!' : wd.running ? 'odliczam' : wd.remaining < wd.duration ? 'pauza' : Math.round(wd.duration / 60) + ' min'));
+    h('div', { class: 'timer-sub' }, (pomo ? (wd.phase === 'break' ? 'Przerwa · ' : 'Praca · ') : '') + (finished ? 'Koniec!' : wd.running ? 'odliczam' : wd.remaining < wd.duration ? 'pauza' : Math.round(wd.duration / 60) + ' min')));
   const set = (min) => { wd.duration = min * 60; wd.remaining = wd.duration; wd.running = false; wd.finishedAt = null; chrome.alarms.clear(alarm); commit('workspaces'); };
+  const setMode = (m) => {
+    wd.mode = m;
+    chrome.alarms.clear(alarm);
+    if (m === 'pomodoro') { wd.focus ||= 25; wd.brk ||= 5; wd.phase = 'break'; nextPhase(wd); } else set(Math.round(wd.duration / 60));
+    commit('workspaces');
+  };
+  const modeSeg = h('div', { class: 'seg sm timer-mode' },
+    h('button', { class: ['seg-btn', !pomo && 'active'], onClick: () => setMode('timer') }, 'Minutnik'),
+    h('button', { class: ['seg-btn', pomo && 'active'], onClick: () => setMode('pomodoro') }, 'Pomodoro'));
+  const pomoTools = h('div', { class: 'chips' },
+    h('button', { class: 'chip', 'data-tip': 'Długość pracy i przerwy', onClick: async () => {
+      const v = await formDialog({ title: 'Pomodoro', fields: [
+        { name: 'f', label: 'Praca (minuty)', type: 'number', value: String(wd.focus || 25) },
+        { name: 'b', label: 'Przerwa (minuty)', type: 'number', value: String(wd.brk || 5) },
+      ] });
+      if (!v) return;
+      wd.focus = Math.max(1, Number(v.f) || 25);
+      wd.brk = Math.max(1, Number(v.b) || 5);
+      if (!wd.running) { wd.phase = wd.phase === 'break' ? 'focus' : 'break'; nextPhase(wd); }
+      commit('workspaces');
+    } }, `${wd.focus || 25} / ${wd.brk || 5} min`),
+    h('button', { class: 'chip', 'data-tip': wd.phase === 'break' ? 'Pomiń przerwę' : 'Pomiń do przerwy', onClick: () => { chrome.alarms.clear(alarm); nextPhase(wd); commit('workspaces'); } }, 'Pomiń'));
   return [
+    modeSeg,
     disp,
     h('div', { class: 'timer-ctrl' },
       wd.running
         ? h('button', { class: 'btn sm', onClick: () => { wd.remaining = timerLeft(wd); wd.running = false; chrome.alarms.clear(alarm); commit('workspaces'); } }, icon('pause', 14), 'Pauza')
-        : h('button', { class: 'btn sm primary', onClick: () => {
-            if (!(wd.remaining > 0)) wd.remaining = wd.duration;
-            wd.endAt = Date.now() + wd.remaining * 1000; wd.running = true; wd.finishedAt = null;
-            chrome.alarms.create(alarm, { when: wd.endAt }); commit('workspaces');
-          } }, icon('play', 14), 'Start'),
+        : h('button', { class: 'btn sm primary', onClick: () => startTimer(wd) }, icon('play', 14), 'Start'),
       h('button', { class: 'btn sm ghost', onClick: () => set(wd.duration / 60) }, icon('rotate', 14))),
-    h('div', { class: 'chips' }, [5, 10, 15, 25, 45, 60].map((m) => h('button', { class: ['chip', wd.duration === m * 60 && 'active'], onClick: () => set(m) }, m + ' min')),
+    pomo ? pomoTools : h('div', { class: 'chips' }, [5, 10, 15, 25, 45, 60].map((m) => h('button', { class: ['chip', wd.duration === m * 60 && 'active'], onClick: () => set(m) }, m + ' min')),
       h('button', { class: 'chip', onClick: async () => {
         const v = await formDialog({ title: 'Własny czas', fields: [{ name: 'm', label: 'Minuty', type: 'number', value: String(Math.round(wd.duration / 60)) }] });
         const m = Number(v?.m);
@@ -302,8 +381,15 @@ export function tickWidgets() {
       wd.running = false;
       wd.remaining = 0;
       wd.finishedAt = Date.now();
-      commit('workspaces');
       if (S.global.sound) beep(4);
+      if (wd.mode === 'pomodoro') {
+        const wasBreak = wd.phase === 'break';
+        nextPhase(wd);
+        commit('workspaces');
+        toast(wasBreak ? 'Koniec przerwy – wracamy do pracy' : 'Czas na przerwę!', { timeout: 0, icon: 'timer', action: { label: 'Start', run: () => startTimer(wd) } });
+        continue;
+      }
+      commit('workspaces');
       toast(`${wd.label || 'Minutnik'}: czas minął!`, { timeout: 0, icon: 'timer' });
     } else if (el) {
       el.querySelector('.timer-display').textContent = fmtDur(timerLeft(wd));
