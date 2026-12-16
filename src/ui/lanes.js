@@ -4,7 +4,7 @@
 
 import { h } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
-import { S, ws, commit, getMeta, FOLDER_COLORS } from '../lib/store.js';
+import { S, ws, commit, getMeta, FOLDER_COLORS, plainLanes } from '../lib/store.js';
 import * as bm from '../lib/bm.js';
 import { uid, nItems } from '../lib/util.js';
 import { ui, markAnim, markAnims, applyAnim, undoable } from '../app.js';
@@ -151,11 +151,12 @@ function reconcileGrouped(w, groups) {
   let changed = false;
   if (lanes.some((l) => !l.group)) { lanes = []; changed = true; }
   const colsChanged = w.groupCols !== n;
-  // układ odznaczonych sekcji czeka w schowku, żeby wrócił po ponownym zaznaczeniu folderu
-  w.groupStash ||= {};
-  for (const l of lanes) {
-    if (groups.includes(l.group)) continue;
-    if (!w.groupStash[l.group] || !w.groupStash[l.group].includes(l)) w.groupStash[l.group] = lanes.filter((x) => x.group === l.group);
+  // odznaczona sekcja: jej układ zostaje jako układ tego folderu i wróci po ponownym zaznaczeniu
+  w.rootLayouts ||= {};
+  delete w.groupStash;
+  for (const g of new Set(lanes.map((l) => l.group))) {
+    if (groups.includes(g)) continue;
+    w.rootLayouts[g] = { ...(w.rootLayouts[g] || {}), lanes: plainLanes(lanes.filter((l) => l.group === g)) };
     changed = true;
   }
   const seen = new Set();
@@ -166,11 +167,12 @@ function reconcileGrouped(w, groups) {
     const want = new Set([...kids, ...virt]);
     const make = () => ({ ...newLane(), group: g });
     let gl = lanes.filter((l) => l.group === g);
-    if (!gl.length && w.groupStash[g]?.length) {
-      gl = w.groupStash[g];
+    const own = w.rootLayouts[g]?.lanes;
+    if (!gl.length && own?.length) {
+      // nowa sekcja przejmuje układ, który folder ma jako jedyny folder tablicy
+      gl = plainLanes(own).map((l) => ({ ...l, group: g }));
       changed = true;
     }
-    delete w.groupStash[g];
     if (!gl.length) {
       gl = Array.from({ length: n }, make);
       distribute(gl, [...virt, ...kids], w);

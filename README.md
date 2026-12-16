@@ -25,6 +25,8 @@ Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać m
 
 ## Co nowego w 2.1
 
+- **2.1.1:** folder ma jeden wspólny układ kolumn – zaznaczenie kilku folderów naraz nie przestawia już kafelków paska (sekcja przejmuje układ, który pasek miał sam), a zmiany zrobione w sekcji widać też po powrocie do jednego folderu.
+
 - **Kilka folderów na tablicy naraz** – w *Widok → Foldery na tablicy* zaznaczasz ptaszkami dowolne foldery (np. Pasek zakładek i Inne zakładki). Każdy jest osobną sekcją z nagłówkiem, licznikiem i własnymi kolumnami; nagłówek zwija sekcję. Przeciągnięcie zakładki do innej sekcji przenosi ją do tego folderu (z „Cofnij”).
 - **Układ zapamiętany dla każdego folderu** – zmiana folderu głównego i powrót nie przestawia już zakładek w kolumnach (wcześniej wszystkie lądowały w pierwszej kolumnie). Odznaczona i ponownie zaznaczona sekcja też wraca na swoje miejsce.
 

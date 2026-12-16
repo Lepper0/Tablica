@@ -81,11 +81,27 @@ export function defaultWidgets() {
   ];
 }
 
-/** Zmienia folder główny przestrzeni, zapamiętując układ kolumn starego i przywracając układ nowego. */
+/** Kopia kolumn bez przypisania do sekcji (układ pojedynczego folderu). */
+export const plainLanes = (lanes) => (lanes ? JSON.parse(JSON.stringify(lanes)).map(({ group, ...l }) => l) : null);
+
+/**
+ * Zmienia folder główny przestrzeni, zapamiętując układ kolumn starego i przywracając układ nowego.
+ * Folder ma jeden wspólny układ: ten sam, gdy jest jedynym folderem tablicy i gdy jest sekcją wśród kilku.
+ */
 export function setRoot(w, id) {
   if (!id || w.rootId === id) return;
   w.rootLayouts ||= {};
-  w.rootLayouts[w.rootId] = { lanes: w.lanes || null, layout: w.layout || null };
+  const old = w.rootId;
+  w.rootLayouts[old] = { lanes: w.lanes || null, layout: w.layout || null };
+  if (old === 'all') {
+    // sekcje -> układy pojedynczych folderów
+    for (const g of new Set((w.lanes || []).map((l) => l.group).filter(Boolean))) {
+      w.rootLayouts[g] = { ...(w.rootLayouts[g] || {}), lanes: plainLanes(w.lanes.filter((l) => l.group === g)) };
+    }
+  } else if (w.rootLayouts.all?.lanes) {
+    // układ tego folderu jest teraz nowszy niż jego sekcja – sekcja zbuduje się z niego od nowa
+    w.rootLayouts.all.lanes = w.rootLayouts.all.lanes.filter((l) => l.group !== old);
+  }
   const saved = w.rootLayouts[id] || {};
   w.lanes = saved.lanes || null;
   w.layout = saved.layout || null;
