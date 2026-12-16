@@ -31,6 +31,18 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.5
+
+- **Okienko pod ikoną rozszerzenia** – szukaj zakładek z dowolnej strony, **zapisz bieżącą kartę** do wybranego folderu (Tablica pamięta ostatni), zobacz, gdzie strona jest już zapisana, albo zapisz wszystkie karty naraz.
+- **Skrót „Otwórz Tablicę”** (domyślnie Alt+Shift+K) z dowolnej strony, a w Google Chrome także **zwykła nowa karta** z Tablicą pod ikoną i skrótem.
+- **Notatki i widżety na tablicy** – w kolumnach obok folderów, z kolorem, a notatka także z listą do odhaczania.
+- **Nowe widżety:** odliczanie do daty, licznik z celem, podręczne teksty (klik kopiuje), ramka na zdjęcia, daty roczne (urodziny – z dymkiem dziś/jutro) i **Pomodoro** w minutniku.
+- **Paleta Ctrl+K:** `#` tagi, kolory i ulubione, `@` przestrzenie, `/` foldery oraz „Pokaż wszystkie pasujące na tablicy”.
+- **Filtry:** tylko ulubione i kolor zakładki, aktywne filtry jako chipy w nagłówku (Esc je wyłącza).
+- **Przeciąganie:** upuszczenie na krawędź kolumny tworzy nową kolumnę, przytrzymanie nad zwiniętym folderem go otwiera, kilka linków naraz trafia do nowego folderu.
+- **Galeria:** szukanie w bieżącym folderze; **kopiowanie jako drzewo** (Markdown z folderami).
+- **Wygląd:** czcionka bezszeryfowa, mono albo szeryfowa; tło „Gradient” z dwóch kolorów i kątem; „Ziarno”.
+
 ## Co nowego w 2.4
 
 - **2.4.2:** wydanie testowe aktualizatora – bez zmian w działaniu Tablicy.

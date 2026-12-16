@@ -1,5 +1,5 @@
 /* Okienko pod ikoną rozszerzenia */
-body.popup { width: 380px; min-height: 120px; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+body.popup { opacity: 1; height: auto; width: 380px; min-height: 120px; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
 #popup { display: flex; flex-direction: column; }
 .pp-search { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; }
 .pp-search .input { flex: 1; height: 36px; }
