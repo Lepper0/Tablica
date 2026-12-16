@@ -94,7 +94,9 @@ async function build(box, repaint) {
       h('div', { class: 'grow' }, h('strong', null, 'Wersja ' + cur), h('div', { class: 'caption' }, 'Ta Tablica pochodzi ze sklepu z rozszerzeniami – aktualizuje się sama.'))));
     return;
   }
-  const [access, st, dir] = await Promise.all([up.hasAccess(), up.getState(), up.getFolder()]);
+  const [access, st, dir, disk] = await Promise.all([up.hasAccess(), up.getState(), up.getFolder(), up.diskVersion()]);
+  const stale = disk && up.cmpVersions(disk, cur) !== 0;  // pliki na dysku inne niż działająca wersja
+  const canPick = up.canPickFolder();
   const dirOk = dir ? await up.folderPermission(dir) : false;
   const latest = st.latest;
   const newer = latest && up.cmpVersions(latest.version, cur) > 0;
@@ -107,9 +109,28 @@ async function build(box, repaint) {
     box.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
   };
 
+  // prośby o zgodę (GitHub, folder) muszą paść od razu w kliknięciu – bez wcześniejszego czekania
+  async function grantAccess() {
+    try {
+      await up.askAccess();
+      return true;
+    } catch (e) {
+      toast(e.message, { timeout: 9000 });
+      return false;
+    }
+  }
+
+  function flagHelp() {
+    toast(up.noPickerMessage(), {
+      icon: 'info',
+      timeout: 15000,
+      action: up.isBrave() ? { label: 'Otwórz', run: () => chrome.tabs.create({ url: up.FS_FLAG }).catch(() => { navigator.clipboard?.writeText(up.FS_FLAG); toast('Skopiowano adres – wklej go w pasku adresu.', { icon: 'copy' }); }) } : null,
+    });
+  }
+
   async function check() {
     if (busy) return;
-    if (!(await up.hasAccess()) && !(await up.askAccess())) return toast('Bez dostępu do GitHuba nie da się sprawdzić wersji.');
+    if (!access && !(await grantAccess())) return repaint();
     setBusy('Sprawdzanie…');
     try {
       const r = await up.checkForUpdate();
@@ -122,6 +143,7 @@ async function build(box, repaint) {
   }
 
   async function pickFolder() {
+    if (!canPick) return flagHelp();
     try {
       await up.chooseFolder();
       toast('Zapamiętano folder Tablicy', { icon: 'check' });
@@ -133,16 +155,20 @@ async function build(box, repaint) {
 
   async function install() {
     if (busy || !latest) return;
-    let folder = await up.getFolder();
-    if (!folder) {
-      try { folder = await up.chooseFolder(); } catch (e) {
+    // jedna prośba o zgodę na kliknięcie: najpierw GitHub, potem folder
+    if (!access) {
+      if (await grantAccess()) toast('Dostęp przyznany – kliknij „Aktualizuj” jeszcze raz.', { icon: 'check' });
+      return repaint();
+    }
+    if (!dir) {
+      if (!canPick) return flagHelp();
+      try { await up.chooseFolder(); } catch (e) {
         if (e.name !== 'AbortError') toast(e.message, { timeout: 9000 });
         return repaint();
       }
-    } else if (!(await up.folderPermission(folder, true))) {
+    } else if (!dirOk && !(await up.folderPermission(dir, true))) {
       return toast('Bez zgody na zapis w folderze Tablicy nie da się zaktualizować.');
     }
-    if (!(await up.hasAccess()) && !(await up.askAccess())) return toast('Bez dostępu do GitHuba nie da się pobrać nowej wersji.');
     try {
       await up.installUpdate(latest, setBusy);
     } catch (e) {
@@ -164,7 +190,15 @@ async function build(box, repaint) {
       h('button', { class: ['btn', !newer && 'primary'], onClick: check }, icon('refresh', 15), 'Sprawdź'),
       newer ? h('button', { class: 'btn primary', onClick: install }, icon('download', 15), 'Aktualizuj') : null));
 
+  const reloadBanner = stale ? h('div', { class: 'backup-status update-reload' },
+    h('span', { class: 'backup-ico' }, icon('refresh', 20)),
+    h('div', { class: 'grow' },
+      h('strong', null, `W folderze jest już wersja ${disk}`),
+      h('div', { class: 'caption' }, `Działa jeszcze ${cur}. Przeładuj Tablicę, żeby uruchomić nowe pliki (to samo co ↻ w ustawieniach rozszerzeń).`)),
+    h('button', { class: 'btn primary', onClick: () => up.reloadFromDisk(latest && latest.version === disk ? latest.notes : '') }, icon('refresh', 15), 'Przeładuj')) : null;
+
   box.replaceChildren(
+    reloadBanner,
     head,
     st.error ? h('p', { class: 'update-error' }, icon('info', 15), st.error) : null,
     newer ? group('Co nowego w ' + latest.version, null, [notesView(latest.notes)]) : null,
@@ -172,12 +206,13 @@ async function build(box, repaint) {
       row('Sprawdzaj automatycznie', 'Raz dziennie przy otwarciu nowej karty. Tablica pobiera tylko informację o najnowszej wersji z GitHuba – nic nie wysyła.',
         toggle(S.global.updates?.auto !== false, (v) => { S.global.updates = { ...(S.global.updates || {}), auto: v }; commit('global'); })),
       row('Dostęp do GitHuba', access ? 'Przyznany (api.github.com i codeload.github.com)' : 'Przeglądarka zapyta o niego przy pierwszym sprawdzeniu',
-        access ? h('span', { class: 'chip ok' }, icon('check', 13), 'Jest') : h('button', { class: 'btn sm', onClick: () => up.askAccess().then(repaint) }, 'Zezwól')),
-      row('Folder Tablicy', dir
-        ? `Wybrany: „${dir.name}”.` + (dirOk ? '' : ' Po restarcie przeglądarki potwierdź zgodę na zapis przy aktualizacji.')
-        : 'Folder, z którego Tablica jest załadowana („Załaduj rozpakowane”). Tam trafią nowe pliki – ustawienia i dane zostają.',
+        access ? h('span', { class: 'chip ok' }, icon('check', 13), 'Jest') : h('button', { class: 'btn sm', onClick: () => grantAccess().then(repaint) }, 'Zezwól')),
+      row('Folder Tablicy', !canPick && !dir ? up.noPickerMessage()
+        : dir ? `Wybrany: „${dir.name}”.` + (dirOk ? '' : ' Po restarcie przeglądarki potwierdź zgodę na zapis przy aktualizacji.')
+          : 'Folder, z którego Tablica jest załadowana („Załaduj rozpakowane”). Tam trafią nowe pliki – ustawienia i dane zostają.',
       h('div', { class: 'row-gap' },
-        h('button', { class: 'btn sm', onClick: pickFolder }, icon('folder', 14), dir ? 'Zmień' : 'Wybierz folder'),
+        !canPick && up.isBrave() ? h('button', { class: 'btn sm', onClick: flagHelp }, icon('info', 14), 'Jak włączyć') : null,
+        canPick ? h('button', { class: 'btn sm', onClick: pickFolder }, icon('folder', 14), dir ? 'Zmień' : 'Wybierz folder') : null,
         dir ? h('button', { class: 'icon-btn sm', 'data-tip': 'Zapomnij folder', onClick: () => up.forgetFolder().then(repaint) }, icon('x', 14)) : null)),
     ]),
     h('details', { class: 'steps' },

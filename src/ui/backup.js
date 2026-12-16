@@ -4,6 +4,7 @@ import { S, STORAGE_KEYS, commit } from '../lib/store.js';
 import * as bm from '../lib/bm.js';
 import { download, escapeHtml, idbGet, idbSet, idbDel, pickFile } from '../lib/util.js';
 import { confirmDialog, toast } from './kit.js';
+import { canPickFolder, noPickerMessage } from '../lib/update.js';
 
 export async function collectData() {
   const data = await chrome.storage.local.get(STORAGE_KEYS);
@@ -75,7 +76,7 @@ export async function mirrorHandle() {
 }
 
 export async function chooseMirrorFolder() {
-  if (!window.showDirectoryPicker) return toast('Ta przeglądarka nie pozwala wybrać folderu.');
+  if (!canPickFolder()) return toast(noPickerMessage(), { timeout: 15000 });
   try {
     const dir = await window.showDirectoryPicker({ id: 'tablica-backup', mode: 'readwrite' });
     await idbSet('mirrorDir', dir);
