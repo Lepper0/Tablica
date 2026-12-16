@@ -10,7 +10,7 @@ import { setupTooltips, closeAllPopovers, closeTopModal, hasModal, toast } from 
 import { setupDnD, isDragging } from './ui/dnd.js';
 import { buildHeader, renderHeader, renderPinbar, renderMinibar, renderBulkbar, focusSearch, switchWs } from './ui/header.js';
 import { renderBoard, renderGallery, clock, tickClocks, clockButton } from './ui/views.js';
-import { renderSidebar, tickWidgets } from './ui/sidebar.js';
+import { renderSidebar, tickWidgets, setupSidebar, toggleSidebar, closeDrawer } from './ui/sidebar.js';
 import { openSettings } from './ui/settings.js';
 import { filterActive, clearSelection, itemMenu, activeFilterCount, clearFilters } from './ui/items.js';
 import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.js';
@@ -109,6 +109,7 @@ function updateSearchCount(stage) {
     return;
   }
   const n = new Set([...stage.querySelectorAll('a.bm, a.card, a.tile')].map((a) => a.dataset.id)).size;
+  if (n) stage.querySelector('a.bm, a.card, a.tile')?.classList.add('first-result');
   el.textContent = n ? plural(n, 'wynik', 'wyniki', 'wyników') : 'brak wyników';
   box.classList.add('has-count');
   box.classList.toggle('no-results', !n);
@@ -166,7 +167,7 @@ function onKey(e) {
   }
   if (e.key === 'Escape') {
     if (document.querySelector('.pop')) return closeAllPopovers();
-    if (closeTopModal()) return;
+    if (closeTopModal() || closeDrawer()) return;
     if (ui.selectMode) return clearSelection();
     if (ui.query) {
       ui.query = '';
@@ -231,7 +232,7 @@ function onKey(e) {
     n: () => newBookmarkDialog(currentTargetFolder()),
     s: () => { ui.selectMode = !ui.selectMode; if (!ui.selectMode) ui.selection.clear(); rerender(); },
     v: () => { w.view = { board: 'centered', centered: 'gallery', gallery: 'board' }[w.view]; commit('workspaces'); },
-    b: () => { S.global.sidebar.open = !S.global.sidebar.open; commit('global'); },
+    b: toggleSidebar,
     p: () => { S.global.privacy = !S.global.privacy; commit('global'); },
     e: () => { const id = document.activeElement?.closest?.('[data-id]')?.dataset.id || ui.hoverId; if (id) editNodeDialog(id); },
     h: () => {
@@ -359,6 +360,7 @@ async function init() {
   g.workspacesOn = g.wsPlace !== 'off';
   g.pinnedOn = g.pinPlace !== 'off';
 
+  setupSidebar();
   buildHeader();
   setupTooltips();
   setupDnD();

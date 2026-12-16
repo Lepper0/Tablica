@@ -15,8 +15,8 @@ import {
 } from './dialogs.js';
 import { autoArrange, openFolder } from './views.js';
 import { addLane, setBoardCols, lanesOn } from './lanes.js';
-import { addWidget } from './sidebar.js';
-import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
+import { addWidget, sidebarOpen, toggleSidebar } from './sidebar.js';
+import { BG_PRESETS, bgLayers, resolvedTheme, SPECIAL_THEMES, applySpecial, clearSpecial, inSeason, previewEvents, endPreview } from './theme.js';
 import { FX_TYPES } from './fx.js';
 import { openSettings } from './settings.js';
 import { openSessions, saveCurrentTabs } from './sessions.js';
@@ -30,7 +30,7 @@ export function buildHeader() {
   const el = document.getElementById('header');
   searchInput = h('input', {
     id: 'search',
-    type: 'search',
+    type: 'search', 'aria-label': 'Szukaj zakładek',
     placeholder: 'Szukaj zakładek…',
     autocomplete: 'off',
     spellcheck: 'false',
@@ -60,14 +60,16 @@ export function buildHeader() {
       document.querySelector('#stage a.bm, #stage a.card, #stage a.tile')?.focus();
     }
   });
+  for (const media of [compactHeader, tinyHeader]) media.addEventListener('change', renderHeader);
   el.replaceChildren(
     h('div', { class: 'hdr-left', id: 'hdrLeft' }),
     h('div', { class: 'hdr-center' },
       h('label', { class: 'search-box' }, icon('search', 16), searchInput,
-        h('span', { class: 'search-count', id: 'searchCount' }),
+        h('span', { class: 'search-count', id: 'searchCount', role: 'status' }),
         h('kbd', { class: 'search-kbd', 'data-tip': 'Szukaj na tablicy' }, 'F'),
-        h('button', { class: 'search-pal', type: 'button', 'data-tip': 'Paleta poleceń – szukaj wszędzie', onClick: (e) => { e.preventDefault(); openPalette(searchInput.value); } }, h('kbd', null, navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')))),
-    h('div', { class: 'hdr-right', id: 'hdrRight' })
+        h('button', { class: 'search-pal', 'aria-label': 'Paleta poleceń', type: 'button', 'data-tip': 'Paleta poleceń – szukaj wszędzie', onClick: (e) => { e.preventDefault(); openPalette(searchInput.value); } }, h('kbd', null, navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')))),
+    h('div', { class: 'hdr-right', id: 'hdrRight' }),
+    h('div', { class: 'hdr-context', id: 'hdrContext' })
   );
 }
 
@@ -77,34 +79,59 @@ export function focusSearch() {
 }
 
 function hbtn(ic, tip, onClick, { active = false, badge = null } = {}) {
-  return h('button', { class: ['icon-btn', active && 'active'], 'data-tip': tip, 'data-ic': ic, onClick }, icon(ic, 17), badge != null ? h('span', { class: 'nbadge' }, String(badge)) : null);
+  return h('button', { class: ['icon-btn', active && 'active'], 'data-tip': tip, 'aria-label': tip, 'data-ic': ic, onClick }, icon(ic, 17), badge != null ? h('span', { class: 'nbadge' }, String(badge)) : null);
 }
+
+const compactHeader = matchMedia('(max-width: 860px)');
+const tinyHeader = matchMedia('(max-width: 580px)');
+export const HEADER_TOOLS = {
+  star: 'Przypięte linki', eye: 'Tryb prywatny', palette: 'Wygląd', tag: 'Tagi',
+  filter: 'Filtry', sessions: 'Sesje kart', checkSquare: 'Zaznaczanie wielu',
+};
 
 export function renderHeader() {
   const w = ws();
+  const g = S.global;
   const left = document.getElementById('hdrLeft');
   const right = document.getElementById('hdrRight');
-  left.replaceChildren(
-    hbtn('star', 'Przypięte linki', (e) => pinnedPopover(e.currentTarget), { active: S.global.pinPlace !== 'off' && S.global.pinned.length > 0 }),
-    hbtn(S.global.privacy ? 'eyeOff' : 'eye', S.global.privacy ? 'Tryb prywatny: włączony (rozmyte tytuły)' : 'Tryb prywatny (rozmyj tytuły)', () => { S.global.privacy = !S.global.privacy; commit('global'); }, { active: S.global.privacy }),
-    hbtn('palette', 'Wygląd', (e) => appearancePopover(e.currentTarget)),
-    hbtn('tag', 'Tagi', (e) => tagsPopover(e.currentTarget), { active: !!S.global.tagFilter }),
-    hbtn('filter', 'Filtry: ulubione i kolor', (e) => filterPopover(e.currentTarget), { active: !!(S.global.colorFilter || S.global.favFilter) }),
-    h('span', { class: 'hdr-sep' }),
-    hbtn('sessions', 'Sesje kart', () => openSessions()),
-    hbtn('checkSquare', ui.selectMode ? 'Zakończ zaznaczanie (Esc)' : 'Zaznaczanie wielu (S)', () => { ui.selectMode = !ui.selectMode; if (!ui.selectMode) ui.selection.clear(); rerender(); }, { active: ui.selectMode }),
-    hbtn('plus', 'Dodaj (N)', (e) => newMenu(e.currentTarget)),
-    effPlace(S.global.wsPlace) === 'header' ? wsSwitcher() : null,
-  );
+  const tools = [
+    { id: 'star', run: pinnedPopover, active: g.pinPlace !== 'off' && g.pinned.length > 0 },
+    { id: 'eye', icon: g.privacy ? 'eyeOff' : 'eye', label: g.privacy ? 'Wyłącz tryb prywatny' : 'Tryb prywatny (rozmyj tytuły)', active: g.privacy, run: () => { g.privacy = !g.privacy; commit('global'); } },
+    { id: 'palette', run: appearancePopover },
+    { id: 'tag', run: tagsPopover, active: !!g.tagFilter },
+    { id: 'filter', label: 'Filtry: ulubione i kolor', run: filterPopover, active: !!(g.colorFilter || g.favFilter) },
+    { id: 'sessions', run: () => openSessions() },
+    { id: 'checkSquare', label: ui.selectMode ? 'Zakończ zaznaczanie (Esc)' : 'Zaznaczanie wielu (S)', active: ui.selectMode,
+      run: () => { ui.selectMode = !ui.selectMode; if (!ui.selectMode) ui.selection.clear(); rerender(); } },
+  ];
+  const visible = [];
+  const overflow = [];
+  for (const tool of tools) {
+    const { id, icon: ic = id, label = HEADER_TOOLS[id], active, run } = tool;
+    if (g.headerHidden.includes(id) || tinyHeader.matches || (compactHeader.matches && !['star', 'filter'].includes(id))) {
+      overflow.push({ icon: ic, label, active, run });
+    } else {
+      visible.push(hbtn(ic, label, (e) => run(e.currentTarget), { active }));
+    }
+  }
+  const viewIcon = w.view === 'board' ? 'columns' : w.view === 'gallery' ? 'grid' : 'layers';
+  if (tinyHeader.matches) overflow.push(
+    { icon: 'sort', label: 'Sortowanie', run: sortPopover },
+    { icon: viewIcon, label: 'Widok (V)', run: viewPopover });
+  left.replaceChildren(...visible,
+    overflow.length ? hbtn('moreH', 'Więcej narzędzi', (e) => {
+      const anchor = e.currentTarget;
+      openMenu(anchor, overflow.map(item => ({ ...item, run: () => item.run(anchor) })));
+    }, { active: overflow.some(item => item.active) }) : null,
+    hbtn('plus', 'Dodaj (N)', (e) => newMenu(e.currentTarget)));
   const sortLabel = { manual: 'Ręcznie', name: 'Nazwa', date: 'Data' }[w.sort.mode];
   right.replaceChildren(
-    ...filterChips(),
-    h('button', { class: 'pill-btn', 'data-tip': 'Sortowanie', onClick: (e) => sortPopover(e.currentTarget) }, icon('sort', 15), sortLabel, icon('chevronDown', 14)),
-    hbtn('panelRight', S.global.sidebar.open ? 'Ukryj panel boczny (B)' : 'Pokaż panel boczny (B)', () => { S.global.sidebar.open = !S.global.sidebar.open; commit('global'); }, { active: S.global.sidebar.open }),
-    h('span', { class: 'hdr-sep' }),
-    hbtn(w.view === 'board' ? 'columns' : w.view === 'gallery' ? 'grid' : 'layers', 'Widok (V)', (e) => viewPopover(e.currentTarget)),
-    hbtn('settings', 'Ustawienia (,)', () => openSettings()),
-  );
+    tinyHeader.matches ? null : h('button', { class: 'pill-btn', 'data-tip': 'Sortowanie', 'aria-label': 'Sortowanie: ' + sortLabel, onClick: (e) => sortPopover(e.currentTarget) }, icon('sort', 15), sortLabel, icon('chevronDown', 14)),
+    hbtn('panelRight', sidebarOpen() ? 'Ukryj panel boczny (B)' : 'Pokaż panel boczny (B)', toggleSidebar, { active: sidebarOpen() }),
+    tinyHeader.matches ? null : hbtn(viewIcon, 'Widok (V)', (e) => viewPopover(e.currentTarget)),
+    hbtn('settings', 'Ustawienia (,)', () => openSettings()));
+  document.getElementById('hdrContext').replaceChildren(
+    effPlace(g.wsPlace) === 'header' ? wsSwitcher() : null, ...filterChips());
 }
 
 function activeTagChip() {
@@ -199,6 +226,7 @@ export function toolbarPopover(anchor) {
           { value: 'top', icon: 'panelTop', tip: 'U góry' },
           { value: 'bottom', icon: 'panelBottom', tip: 'Na dole' },
           { value: 'floating', icon: 'pip', tip: 'Pływający' },
+          { value: 'dock', icon: 'panelRight', tip: 'Pod widżetami' },
         ], g.toolbar, (v) => { g.toolbar = v; commit('global'); setTimeout(paint); })),
       h('div', { class: 'tb-block' },
         h('strong', null, 'Przestrzenie robocze'),
@@ -331,12 +359,12 @@ function appearancePopover(anchor) {
   const specials = [...SPECIAL_THEMES].sort((a, b) => inSeason(b) - inSeason(a));
   const spRow = h('div', { class: 'sp-mini' },
     specials.map((t) => h('button', {
-      class: ['sp-mini-btn', w.special === t.id && 'active'],
+      ...previewEvents(t), 'aria-label': t.name, class: ['sp-mini-btn', w.special === t.id && 'active'],
       'data-tip': t.name + ' – ' + t.desc,
       style: { '--c': t.accent },
-      onClick: (e) => { const me = e.currentTarget; applySpecial(t.id); spRow.querySelectorAll('.sp-mini-btn').forEach((b) => b.classList.toggle('active', b === me)); },
-    }, FX_TYPES.find((f) => f.id === t.fx)?.emoji || '•')),
-    w.special ? h('button', { class: 'sp-mini-btn off', 'data-tip': 'Wyłącz motyw specjalny', onClick: () => { clearSpecial(); closeAllPopovers(); } }, icon('x', 14)) : null);
+      onClick: () => { applySpecial(t.id); closeAllPopovers(); },
+    }, t.emoji || FX_TYPES.find((f) => f.id === t.fx)?.emoji || '•')),
+    w.special ? h('button', { class: 'sp-mini-btn off', 'aria-label': 'Wyłącz motyw specjalny', 'data-tip': 'Wyłącz motyw specjalny', onClick: () => { clearSpecial(); closeAllPopovers(); } }, icon('x', 14)) : null);
   popover(anchor, h('div', { class: 'pop-pad', style: { width: '360px' } },
     h('div', { class: 'cm-label' }, 'Motywy specjalne'),
     spRow,
@@ -346,7 +374,7 @@ function appearancePopover(anchor) {
     colorDots(ACCENTS, w.accent, (c) => { w.accent = c; save(); }, { custom: true }),
     h('div', { class: 'cm-label' }, 'Tło'),
     presets,
-    h('button', { class: 'btn ghost wide', onClick: () => openSettings('appearance') }, 'Więcej ustawień wyglądu', icon('chevronRight', 14))), { placement: 'bottom-start' });
+    h('button', { class: 'btn ghost wide', onClick: () => openSettings('appearance') }, 'Więcej ustawień wyglądu', icon('chevronRight', 14))), { placement: 'bottom-start', onClose: endPreview });
 }
 
 /* ---------------- Popover: tagi ---------------- */
@@ -451,8 +479,9 @@ let lastDue = null;
 
 export function renderMinibar() {
   const el = document.getElementById('minibar');
-  const pos = S.global.toolbar;
+  const pos = S.global.toolbar === 'dock' && !sidebarOpen() ? 'floating' : S.global.toolbar;
   el.className = 'minibar pos-' + pos;
+  el.classList.toggle('auto-hide', !!S.global.toolbarAutoHide);
   el.hidden = pos === 'off';
   if (el.hidden) return el.replaceChildren();
   const due = upcomingReminders();

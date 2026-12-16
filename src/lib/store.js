@@ -14,6 +14,9 @@ export const DEFAULT_GLOBAL = {
   pinnedOn: true,
   pinned: [],            // id zakładek przypiętych na pasku
   toolbar: 'floating',   // off | top | bottom | floating  (mały pasek: przypomnienia, sesje, kosz, ustawienia)
+  headerHidden: [],
+  toolbarAutoHide: false,
+  folderCaps: false,
   newTab: false,
   groupTabs: false,
   tooltips: true,
