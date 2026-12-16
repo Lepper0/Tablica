@@ -33,6 +33,8 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 
 ## Co nowego w 2.3
 
+- **2.3.4:** wydanie testowe szybkiej aktualizacji – bez zmian w działaniu Tablicy.
+
 - **2.3.3:** szybsza aktualizacja – pliki zapisują się równolegle, a ekran pokazuje postęp (np. „Zapisywanie plików… 12/38”). W Brave zapis potrafił trwać kilka minut, bo przeglądarka skanuje każdy zapisany plik .js.
 
 - **2.3.2:** wydanie testowe aktualizatora – bez zmian w działaniu Tablicy. Jeśli widzisz tę wersję po kliknięciu „Aktualizuj”, aktualizacje działają.
