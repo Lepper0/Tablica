@@ -1455,3 +1455,9 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 
 /* 2.5 */
 .kbd-lg { font-size: 12px; padding: 3px 8px; }
+.filter-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; transition: transform .15s; }
+.filter-color:hover { transform: scale(1.1); }
+.filter-color.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
+.cm-row { display: flex; align-items: center; gap: 10px; }
+.pal-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }

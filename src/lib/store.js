@@ -35,6 +35,8 @@ export const DEFAULT_GLOBAL = {
   updates: { auto: true },
   newTabPage: 'tablica',  // tablica | browser – zwykła nowa karta (tylko Chrome)  // codzienne sprawdzanie nowej wersji na GitHubie
   tagFilter: null,
+  colorFilter: null,     // kolor zakładki (hex) – pokaż tylko zakładki w tym kolorze
+  favFilter: false,      // pokaż tylko ulubione
 };
 
 export const WS_DEFAULTS = {

@@ -12,7 +12,7 @@ import { buildHeader, renderHeader, renderPinbar, renderMinibar, renderBulkbar, 
 import { renderBoard, renderGallery, clock, tickClocks, clockButton } from './ui/views.js';
 import { renderSidebar, tickWidgets } from './ui/sidebar.js';
 import { openSettings } from './ui/settings.js';
-import { filterActive, clearSelection, itemMenu } from './ui/items.js';
+import { filterActive, clearSelection, itemMenu, activeFilterCount, clearFilters } from './ui/items.js';
 import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.js';
 import { autoMirror } from './ui/backup.js';
 import { showWhatsNew, autoCheck } from './ui/updates.js';
@@ -26,7 +26,7 @@ let lastScene = null;
 let firstRender = true;
 
 function sceneKey(w) {
-  return [w.id, w.view, w.view === 'board' ? '' : ui.folder[w.id] || '', filterActive() ? 'f' : '', S.global.tagFilter || ''].join('|');
+  return [w.id, w.view, w.view === 'board' ? '' : ui.folder[w.id] || '', filterActive() ? 'f' : '', S.global.tagFilter || '', S.global.colorFilter || '', S.global.favFilter ? 'fav' : ''].join('|');
 }
 
 function render() {
@@ -165,6 +165,7 @@ function onKey(e) {
       document.getElementById('search').value = '';
       return rerender();
     }
+    if (activeFilterCount()) return clearFilters();
     if (document.activeElement?.closest?.('#stage')) document.activeElement.blur();
     return;
   }
