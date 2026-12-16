@@ -23,6 +23,11 @@ Inne rozszerzenia podmieniające nową kartę trzeba wyłączyć – działać m
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.2
+
+- **Osobna liczba kolumn dla każdej sekcji** – przy kilku folderach w nagłówku każdej sekcji jest „Kolumny − N +”, więc np. pasek może mieć 8 kolumn, a Inne zakładki 3.
+- **Zmniejszanie liczby kolumn nie scala już zakładek** – znika pusta kolumna (licząc od prawej). Jeśli żadna kolumna nie jest pusta, zmniejszyć się nie da: Tablica pokaże, którą sekcję trzeba najpierw opróżnić.
+
 ## Co nowego w 2.1
 
 - **2.1.1:** folder ma jeden wspólny układ kolumn – zaznaczenie kilku folderów naraz nie przestawia już kafelków paska (sekcja przejmuje układ, który pasek miał sam), a zmiany zrobione w sekcji widać też po powrocie do jednego folderu.

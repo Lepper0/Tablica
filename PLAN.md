@@ -143,6 +143,11 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 15.4 Dodawanie/usuwanie/przesuwanie kolumn w obrębie sekcji; „Kolumny” ustawia liczbę kolumn każdej sekcji
 - [x] 15.5 Wyszukiwanie chowa sekcje bez wyników; nowe zakładki bez wskazanego miejsca trafiają do pierwszej sekcji
 
+## Faza 16 – Liczba kolumn (wersja 2.2, zrobione)
+
+- [x] 16.1 Każda sekcja ma własną liczbę kolumn (stepper „Kolumny” w nagłówku sekcji)
+- [x] 16.2 Zmniejszanie usuwa tylko puste kolumny (od prawej); bez pustej kolumny zmiana jest blokowana z komunikatem – nic się nie scala
+
 ## Poprawki
 
 - [x] 2.1.1: sekcja przejmuje układ folderu (i odwrotnie) – zaznaczenie kilku folderów nie przestawia kafelków

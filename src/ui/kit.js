@@ -385,9 +385,9 @@ export function stepper(value, min, max, onChange) {
   const set = (v) => {
     v = clamp(v, min, max);
     if (v === value) return;
+    if (onChange(v) === false) return; // zmiana odrzucona
     value = v;
     val.textContent = String(v);
-    onChange(v);
   };
   return h('div', { class: 'stepper' },
     h('button', { onClick: () => set(value - 1), 'aria-label': 'Mniej' }, icon('minus', 15)),

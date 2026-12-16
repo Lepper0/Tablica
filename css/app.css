@@ -1418,3 +1418,10 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 .picker-info { margin-top: 8px; color: var(--muted); }
 .pc-box { width: 16px; height: 16px; flex-shrink: 0; border-radius: 5px; border: 1.5px solid var(--border-strong); display: inline-grid; place-items: center; transition: background-color .15s, border-color .15s; }
 .pc-box.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* liczba kolumn sekcji w jej nagłówku */
+.lg-cols { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; color: var(--muted); opacity: .55; transition: opacity .15s; cursor: default; }
+.lane-group-head:hover .lg-cols, .lg-cols:focus-within { opacity: 1; }
+.lg-cols .stepper button { width: 26px; height: 24px; }
+.lg-cols .stepper-val { min-width: 22px; font-size: 12px; }
+.lane-group-head .lg-cols ~ .lf-chev { margin-left: 0; }

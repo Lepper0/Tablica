@@ -8,7 +8,7 @@ import { S, ws, commit, getMeta, FOLDER_COLORS, plainLanes } from '../lib/store.
 import * as bm from '../lib/bm.js';
 import { uid, nItems } from '../lib/util.js';
 import { ui, markAnim, markAnims, applyAnim, undoable } from '../app.js';
-import { popover, colorDots, toast, modal } from './kit.js';
+import { popover, colorDots, toast, modal, stepper } from './kit.js';
 import { bookmarkRow, folderRow, sortNodes, matches, filterActive, nodeIcon, itemMenu, isHidden, toggleSelect, common, hl } from './items.js';
 import { newBookmarkDialog, newFolderDialog, deleteWithUndo, iconPicker } from './dialogs.js';
 import { VIRTUAL, virtualItems, emptySearch, emptyState, openFolder } from './views.js';
@@ -96,18 +96,76 @@ function fitLanes(lanes, kids, want, virt, seen, w) {
   return changed;
 }
 
-/** Dopasowuje liczbę kolumn do n (nadmiarowe kolumny oddają zawartość ostatniej). */
+/** Kolumna, w której nie widać żadnej zakładki, folderu ani bloku (ukryte elementy się nie liczą). */
+export const laneEmpty = (lane) => !lane.items.some((id) => isV(id) || (bm.get(id) && !isHidden(id)));
+
+/**
+ * Dopasowuje liczbę kolumn do n. Przy zmniejszaniu znikają tylko puste kolumny (od prawej);
+ * kolumny z zakładkami zostają – nic nie jest scalane.
+ */
 function fitCount(lanes, n, make) {
   if (lanes.length < n) {
     while (lanes.length < n) lanes.push(make());
     return true;
   }
-  if (lanes.length > n) {
-    const extra = lanes.splice(n);
-    for (const l of extra) lanes[n - 1].items.push(...l.items);
+  let changed = false;
+  for (let i = lanes.length - 1; i >= 0 && lanes.length > n; i--) {
+    if (!laneEmpty(lanes[i])) continue;
+    const [gone] = lanes.splice(i, 1);
+    if (gone.items.length) lanes[Math.max(0, i - 1)].items.push(...gone.items); // tylko ukryte elementy
+    changed = true;
+  }
+  return changed;
+}
+
+/** Liczba kolumn jednej sekcji (przy kilku folderach). Zmniejsza tylko, gdy są puste kolumny do usunięcia. */
+export function setGroupCols(w, g, n) {
+  n = Math.max(1, Math.min(8, n));
+  const lanes = reconcileLanes(w);
+  const idx = lanes.map((_, i) => i).filter((i) => lanes[i].group === g);
+  if (!idx.length || n === idx.length) return true;
+  if (n > idx.length) {
+    const add = Array.from({ length: n - idx.length }, () => ({ ...newLane(), group: g }));
+    lanes.splice(idx[idx.length - 1] + 1, 0, ...add);
+    add.forEach((l) => markAnim('lane:' + l.id));
+  } else {
+    const need = idx.length - n;
+    const gone = idx.filter((i) => laneEmpty(lanes[i])).reverse().slice(0, need); // puste, od prawej
+    if (gone.length < need) {
+      toast(`Nie można zmniejszyć – w sekcji „${bm.folderTitle(bm.get(g))}” nie ma pustej kolumny. Opróżnij jedną kolumnę albo usuń ją z menu ⋯ nad kolumną.`, { icon: 'columns', timeout: 5000 });
+      return false;
+    }
+    const hidden = [];
+    for (const i of gone) hidden.push(...lanes.splice(i, 1)[0].items); // gone malejąco – indeksy się nie przesuwają
+    if (hidden.length) lanes.find((l) => l.group === g).items.push(...hidden);
+  }
+  w.lanes = lanes;
+  commit('workspaces');
+  return true;
+}
+
+/**
+ * Zmiana ustawienia „Kolumny”. Zmniejszyć można tylko wtedy, gdy są puste kolumny do usunięcia
+ * (w każdej sekcji); inaczej zwraca false i nic nie zmienia.
+ */
+export function setBoardCols(w, n) {
+  if ((w.board.style || 'lanes') !== 'lanes') {
+    w.board.cols = n;
     return true;
   }
-  return false;
+  const lanes = reconcileLanes(w);
+  const groups = laneGroups(w);
+  const sets = groups ? groups.map((g) => [g, lanes.filter((l) => l.group === g)]) : [[null, lanes]];
+  for (const [g, gl] of sets) {
+    const need = gl.length - n;
+    if (need > 0 && gl.filter(laneEmpty).length < need) {
+      const where = g ? ` w sekcji „${bm.folderTitle(bm.get(g))}”` : '';
+      toast(`Nie można zmniejszyć – nie ma pustej kolumny${where}. Opróżnij jedną kolumnę albo usuń ją z menu ⋯ nad kolumną.`, { icon: 'columns', timeout: 5000 });
+      return false;
+    }
+  }
+  w.board.cols = n;
+  return true;
 }
 
 /** Sekcje tablicy (id folderów), gdy przestrzeń pokazuje kilka folderów naraz; inaczej null. */
@@ -136,6 +194,7 @@ export function reconcileLanes(w) {
   }
   changed = fitLanes(lanes, kids, want, virt, new Set(), w) || changed;
   changed = fitCount(lanes, n, newLane) || changed; // liczba kolumn = ustawienie „Kolumny”
+  if (lanes.length !== n) { w.board.cols = lanes.length; changed = true; } // nie było pustych kolumn do usunięcia
   if (changed) {
     w.lanes = lanes;
     commit('workspaces', { render: false });
@@ -359,6 +418,12 @@ function renderGroups(w, lanes, groups) {
     meta.icon ? nodeIcon(node, 16) : icon('folder', 16, 'folder-ico'),
     h('span', { class: 'lg-title' }, bm.folderTitle(node)),
     h('span', { class: 'count' }, String(bm.countIn(node))),
+    h('span', {
+      class: 'lg-cols',
+      'data-tip': 'Kolumny w tej sekcji',
+      onClick: (e) => e.stopPropagation(),
+      onKeydown: (e) => e.stopPropagation(),
+    }, h('span', { class: 'lg-cols-label' }, 'Kolumny'), stepper(idx.length, 1, 8, (v) => setGroupCols(w, g, v))),
     icon('chevronDown', 15, 'lf-chev'));
     let grid = null;
     if (!collapsed) {
