@@ -156,6 +156,7 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 17.4 Okienko „Co nowego” po aktualizacji, codzienne sprawdzanie z powiadomieniem (do wyłączenia)
 - [x] 17.6 2.3.1: wykrywanie nieprzeładowanej wersji (przycisk „Przeładuj”), instrukcja flagi Brave dla wyboru folderu, czytelne błędy dostępu do GitHuba, jedna prośba o zgodę na kliknięcie
 - [x] 17.7 2.3.3: zapis plików równolegle (12 naraz) z licznikiem postępu – Brave skanuje każdy zapisany .js/.html
+- [x] 17.8 2.4.1: najpierw sprawdzenie manifestu, folder z .git – pytanie „Aktualizuj mimo to” zamiast blokady
 - [ ] 17.5 Stały identyfikator rozszerzenia (`key` w manifeście) – wymaga jednorazowego eksportu/importu kopii u użytkowników
 
 ## Faza 18 – Kod przenosin (wersja 2.4, zrobione)

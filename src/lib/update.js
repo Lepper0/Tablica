@@ -12,8 +12,11 @@ const API = 'https://api.github.com';
 export const ORIGINS = ['https://api.github.com/*', 'https://codeload.github.com/*'];
 const STATE_KEY = 'updateState';  // { lastCheck, latest: { version, tag, notes, url, date }, error }
 const DIR_KEY = 'appDir';
+const GIT_OK_KEY = 'appDirGitOk';  // użytkownik potwierdził aktualizację folderu z .git
 
 export class UpdateError extends Error {}
+/** Folder jest repozytorium Git (ma ukryty folder .git) – aktualizacja możliwa po potwierdzeniu. */
+export class GitFolderError extends UpdateError {}
 
 export const currentVersion = () => chrome.runtime.getManifest().version;
 
@@ -129,18 +132,18 @@ export async function checkForUpdate() {
 /* ---------------- Folder Tablicy ---------------- */
 
 export const getFolder = () => idbGet(DIR_KEY);
-export const forgetFolder = () => idbDel(DIR_KEY);
+export const forgetFolder = () => Promise.all([idbDel(DIR_KEY), idbDel(GIT_OK_KEY)]);
 
 async function readText(dir, name) {
   const fh = await dir.getFileHandle(name);
   return (await fh.getFile()).text();
 }
 
-/** Upewnia się, że wskazany folder to dokładnie ta Tablica, która właśnie działa. */
-export async function verifyFolder(dir) {
-  let isGit = true;
-  try { await dir.getDirectoryHandle('.git'); } catch { isGit = false; }
-  if (isGit) throw new UpdateError('Ten folder to repozytorium Git – zaktualizuj go poleceniem „git pull” i kliknij ↻ przy Tablicy w ustawieniach rozszerzeń.');
+/**
+ * Upewnia się, że wskazany folder to dokładnie ta Tablica, która właśnie działa.
+ * Folder z .git przechodzi tylko z allowGit (po potwierdzeniu użytkownika).
+ */
+export async function verifyFolder(dir, allowGit = false) {
   let disk;
   try {
     disk = await readText(dir, 'manifest.json');
@@ -151,14 +154,34 @@ export async function verifyFolder(dir) {
   if (disk.replace(/\r\n/g, '\n') !== mine.replace(/\r\n/g, '\n')) {
     throw new UpdateError(`Folder „${dir.name}” zawiera inną Tablicę niż ta, która działa. Wskaż folder, z którego Tablica jest załadowana w ustawieniach rozszerzeń.`);
   }
+  if (!allowGit) {
+    let isGit = true;
+    try { await dir.getDirectoryHandle('.git'); } catch { isGit = false; }
+    if (isGit) throw new GitFolderError(`W folderze „${dir.name}” jest ukryty folder .git, więc wygląda na repozytorium Git (np. z git clone albo GitHub Desktop). Jeśli nie aktualizujesz go Gitem, możesz spokojnie aktualizować przyciskiem.`);
+  }
 }
 
-/** Okno wyboru folderu (wymaga kliknięcia). Zapamiętuje folder tylko, gdy to właściwa Tablica. */
-export async function chooseFolder() {
+/** Zgoda na aktualizację folderu z .git (zapamiętana razem z folderem). */
+export const gitAllowed = async () => !!(await idbGet(GIT_OK_KEY));
+export const allowGit = () => idbSet(GIT_OK_KEY, true);
+
+/**
+ * Okno wyboru folderu (wymaga kliknięcia). Zapamiętuje folder tylko, gdy to właściwa Tablica.
+ * confirmGit(message) – pytanie, czy aktualizować folder z .git (zwraca true/false).
+ */
+export async function chooseFolder(confirmGit = async () => false) {
   if (!canPickFolder()) throw new UpdateError(noPickerMessage());
   const dir = await window.showDirectoryPicker({ id: 'tablica-app', mode: 'readwrite' });
-  await verifyFolder(dir);
+  let git = false;
+  try {
+    await verifyFolder(dir);
+  } catch (e) {
+    if (!(e instanceof GitFolderError)) throw e;
+    if (!(await confirmGit(e.message))) throw new UpdateError('Nie zapamiętano folderu.');
+    git = true;
+  }
   await idbSet(DIR_KEY, dir);
+  if (git) await allowGit(); else await idbDel(GIT_OK_KEY);
   return dir;
 }
 
@@ -294,7 +317,7 @@ export async function installUpdate(latest, onStep = () => {}) {
   const dir = await getFolder();
   if (!dir) throw new UpdateError('Najpierw wskaż folder Tablicy.');
   if (!(await folderPermission(dir))) throw new UpdateError('Brak zgody na zapis w folderze Tablicy.');
-  await verifyFolder(dir);
+  await verifyFolder(dir, await gitAllowed());
   onStep('Pobieranie wersji ' + latest.version + '…');
   const { files, manifest } = await fetchPackage(latest);
   const from = currentVersion();
