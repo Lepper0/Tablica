@@ -31,6 +31,10 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.4
+
+- **Kod przenosin** – Ustawienia → Kopia zapasowa → „Utwórz kod”: wszystkie zakładki, układ kolumn, przestrzenie, motywy, notatki, tagi i przypomnienia w jednym tekście do skopiowania (opcjonalnie zaszyfrowanym hasłem). Na drugim komputerze „Wklej kod” – Tablica dopasuje zakładki po folderze i adresie, utworzy tylko brakujące i ustawi wszystko tak samo. Bez serwera i bez kont, działa między Brave, Chrome, Edge i Operą.
+
 ## Co nowego w 2.3
 
 - **2.3.4:** wydanie testowe szybkiej aktualizacji – bez zmian w działaniu Tablicy.
@@ -58,4 +62,4 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 
 ## Prywatność
 
-Tablica nie wysyła nigdzie żadnych danych. Jedyne połączenie to sprawdzanie aktualizacji: raz dziennie (można wyłączyć) pobiera z GitHuba informację o najnowszej wersji, a przy „Aktualizuj” – samą paczkę. Dostęp do GitHuba to opcjonalne uprawnienie, o które przeglądarka pyta przy pierwszym użyciu. Korzysta z prawdziwych zakładek przeglądarki (synchronizują się jak zwykle), a ustawienia trzyma w pamięci rozszerzenia. Uprawnienia do kart i grup kart są opcjonalne i pytają o zgodę dopiero przy użyciu.
+Tablica nie wysyła nigdzie żadnych danych. Kod przenosin powstaje i jest odczytywany w przeglądarce – to Ty decydujesz, gdzie go wkleisz; z hasłem jest zaszyfrowany (AES-256). Jedyne połączenie to sprawdzanie aktualizacji: raz dziennie (można wyłączyć) pobiera z GitHuba informację o najnowszej wersji, a przy „Aktualizuj” – samą paczkę. Dostęp do GitHuba to opcjonalne uprawnienie, o które przeglądarka pyta przy pierwszym użyciu. Korzysta z prawdziwych zakładek przeglądarki (synchronizują się jak zwykle), a ustawienia trzyma w pamięci rozszerzenia. Uprawnienia do kart i grup kart są opcjonalne i pytają o zgodę dopiero przy użyciu.

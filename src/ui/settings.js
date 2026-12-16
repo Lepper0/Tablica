@@ -20,6 +20,7 @@ import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders, ti
 import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapshot, chooseMirrorFolder, forgetMirrorFolder, writeMirror, mirrorHandle, exportBookmarksHtml } from './backup.js';
 import { restoreWidget } from './sidebar.js';
 import { updatesSection } from './updates.js';
+import { createCodeDialog, pasteCodeDialog } from './transfer.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Wygląd', icon: 'palette', desc: 'Jak wygląda Tablica' },
@@ -451,12 +452,16 @@ function backup(repaint) {
   const steps = h('details', { class: 'steps' },
     h('summary', null, 'Pokaż kroki'),
     h('ol', null,
-      h('li', null, 'Na starym komputerze kliknij „Eksportuj kopię” (oraz „Eksportuj zakładki”, jeśli nie używasz synchronizacji przeglądarki).'),
-      h('li', null, 'Na nowym zainstaluj Tablicę i zaloguj się do synchronizacji przeglądarki albo zaimportuj plik zakładek w brave://bookmarks.'),
-      h('li', null, 'Otwórz Ustawienia → Kopia zapasowa → „Importuj” i wybierz plik kopii.')));
+      h('li', null, 'Na starym komputerze: „Kod przenosin” → „Utwórz kod” (najlepiej z hasłem) → „Kopiuj kod”.'),
+      h('li', null, 'Przenieś kod dowolnie: mailem, notatką, komunikatorem.'),
+      h('li', null, 'Na nowym zainstaluj Tablicę, otwórz Ustawienia → Kopia zapasowa → „Wklej kod” i wybierz „Dołącz do moich zakładek”.')));
 
   return [
     status,
+    group('Kod przenosin', 'Wszystko w jednym tekście do skopiowania – zakładki, układ, motywy, notatki, tagi, przypomnienia. Bez serwera i bez kont.', [
+      row('Utwórz kod', 'Na tym komputerze: skopiuj kod (opcjonalnie z hasłem)', h('button', { class: 'btn primary', onClick: createCodeDialog }, icon('copy', 15), 'Utwórz kod'), { keywords: 'kod przenosin transfer sync synchronizacja drugi komputer' }),
+      row('Wklej kod', 'Na drugim komputerze: wczytaj kod z pierwszego', h('button', { class: 'btn', onClick: pasteCodeDialog }, icon('download', 15), 'Wklej kod'), { keywords: 'kod przenosin import' }),
+    ]),
     h('p', { class: 'muted small' }, 'Kopia obejmuje wszystko poza samymi zakładkami: ustawienia, przestrzenie, widżety, notatki, tagi, komentarze, ikony, przypomnienia, sesje i kosz. Zakładki zapisuje osobno przycisk „Eksportuj zakładki”.'),
     group('Automatyczne zrzuty', 'Trzymane w przeglądarce (7 ostatnich)', [
       row('Zrzut raz dziennie', 'Zrzuty znikną, jeśli profil przeglądarki zostanie zresetowany. Eksportuj plik, żeby mieć kopię.', toggle(g.backup.daily, (v) => { g.backup.daily = v; saveG(); })),
