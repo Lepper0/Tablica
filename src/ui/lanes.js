@@ -1,0 +1,551 @@
+// Tablica w stylu „kolumny”: każda luźna zakładka i każdy folder z folderu głównego stoi
+// w dowolnej kolumnie. Kolumny (nazwa, ikona, kolor, kolejność) to tylko układ zapisany w Tablicy –
+// prawdziwe zakładki zmieniają się dopiero, gdy coś wkładasz do folderu albo z niego wyjmujesz.
+
+import { h } from '../lib/dom.js';
+import { icon } from '../lib/icons.js';
+import { S, ws, commit, getMeta, FOLDER_COLORS } from '../lib/store.js';
+import * as bm from '../lib/bm.js';
+import { uid, nItems } from '../lib/util.js';
+import { ui, markAnim, markAnims, applyAnim, undoable } from '../app.js';
+import { popover, colorDots, toast, modal } from './kit.js';
+import { bookmarkRow, folderRow, sortNodes, matches, filterActive, nodeIcon, itemMenu, isHidden, toggleSelect, common, hl } from './items.js';
+import { newBookmarkDialog, newFolderDialog, deleteWithUndo, iconPicker } from './dialogs.js';
+import { VIRTUAL, virtualItems, emptySearch, emptyState, openFolder } from './views.js';
+
+const VKEYS = ['favorites', 'recent', 'visited'];
+const isV = (k) => VKEYS.includes(k);
+
+export const lanesOn = (w = ws()) => w.view === 'board' && (w.board.style || 'lanes') === 'lanes';
+
+function newLane() {
+  return { id: uid(), name: '', icon: '', color: '', items: [] };
+}
+
+function weightOf(n, w) {
+  if (!n) return 2;
+  if (n.url) return 1;
+  return 1.4 + (w.collapsed[n.id] ? 0 : Math.min(14, (n.children || []).length));
+}
+
+/** Rozkłada elementy po kolumnach po kolei, tak żeby kolumny miały podobną wysokość. */
+function distribute(lanes, ids, w) {
+  for (const l of lanes) l.items = [];
+  const weights = ids.map((id) => (isV(id) ? 4 : weightOf(bm.get(id), w)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const target = total / lanes.length;
+  let li = 0;
+  let acc = 0;
+  ids.forEach((id, i) => {
+    if (acc >= target * 0.92 && li < lanes.length - 1) {
+      li++;
+      acc = 0;
+    }
+    lanes[li].items.push(id);
+    acc += weights[i];
+  });
+}
+
+function wantedVirtual(w) {
+  return {
+    favorites: w.content.favorites && virtualItems('favorites').length > 0,
+    recent: !!w.content.recent,
+    visited: !!w.content.mostVisited,
+  };
+}
+
+/** Pilnuje, żeby układ zgadzał się z zakładkami: usuwa zniknięte, dokłada nowe obok sąsiadów. */
+export function reconcileLanes(w) {
+  const root = bm.get(w.rootId);
+  if (!root) return [];
+  const kids = (root.children || []).map((c) => c.id);
+  const vOn = wantedVirtual(w);
+  const want = new Set(kids);
+  for (const k of VKEYS) if (vOn[k]) want.add(k);
+  const n = Math.max(1, Math.min(8, w.board.cols || 4));
+  let lanes = Array.isArray(w.lanes) && w.lanes.length ? w.lanes : null;
+  let changed = false;
+
+  if (!lanes) {
+    lanes = Array.from({ length: n }, newLane);
+    distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...kids], w);
+    changed = true;
+  }
+  const seen = new Set();
+  for (const l of lanes) {
+    l.items ||= [];
+    const before = l.items.length;
+    l.items = l.items.filter((id) => want.has(id) && !seen.has(id) && seen.add(id));
+    if (l.items.length !== before) changed = true;
+  }
+  for (const k of VKEYS) {
+    if (want.has(k) && !seen.has(k)) {
+      lanes[0].items.unshift(k);
+      seen.add(k);
+      changed = true;
+    }
+  }
+  // nowe zakładki/foldery: obok poprzedniego (albo następnego) sąsiada z przeglądarki
+  kids.forEach((id, i) => {
+    if (seen.has(id)) return;
+    let placed = false;
+    for (let j = i - 1; j >= 0 && !placed; j--) {
+      for (const l of lanes) {
+        const p = l.items.indexOf(kids[j]);
+        if (p >= 0) { l.items.splice(p + 1, 0, id); placed = true; break; }
+      }
+    }
+    for (let j = i + 1; j < kids.length && !placed; j++) {
+      for (const l of lanes) {
+        const p = l.items.indexOf(kids[j]);
+        if (p >= 0) { l.items.splice(p, 0, id); placed = true; break; }
+      }
+    }
+    if (!placed) {
+      const hs = lanes.map((l) => l.items.reduce((a, x) => a + (isV(x) ? 4 : weightOf(bm.get(x), w)), 0));
+      lanes[hs.indexOf(Math.min(...hs))].items.push(id);
+    }
+    seen.add(id);
+    changed = true;
+  });
+  // liczba kolumn = ustawienie „Kolumny”
+  if (lanes.length < n) {
+    while (lanes.length < n) lanes.push(newLane());
+    changed = true;
+  } else if (lanes.length > n) {
+    const extra = lanes.splice(n);
+    for (const l of extra) lanes[n - 1].items.push(...l.items);
+    changed = true;
+  }
+  if (changed) {
+    w.lanes = lanes;
+    commit('workspaces', { render: false });
+  }
+  return lanes;
+}
+
+export function autoArrangeLanes(w) {
+  const root = bm.get(w.rootId);
+  const lanes = reconcileLanes(w);
+  const vOn = wantedVirtual(w);
+  distribute(lanes, [...VKEYS.filter((k) => vOn[k]), ...(root?.children || []).map((c) => c.id)], w);
+  w.lanes = lanes;
+  commit('workspaces');
+  toast('Ułożono kolumny według kolejności zakładek', { icon: 'columns' });
+}
+
+/** Gdzie leży element najwyższego poziomu: { li, pos } albo null. */
+export function laneOf(id, w = ws()) {
+  const lanes = w.lanes || [];
+  for (let li = 0; li < lanes.length; li++) {
+    const pos = lanes[li].items.indexOf(id);
+    if (pos >= 0) return { li, pos };
+  }
+  return null;
+}
+
+/** Kolumna, w której stoi element albo jego folder nadrzędny (dla zakładek w folderach). */
+export function topLaneOf(id, w = ws()) {
+  const path = bm.pathTo(id);
+  const ri = path.findIndex((n) => n.id === w.rootId);
+  const top = ri >= 0 ? path[ri + 1] : null;
+  return top ? laneOf(top.id, w) : null;
+}
+
+/**
+ * Wstawia elementy do kolumny li na pozycję pos (Infinity = na koniec).
+ * Elementy spoza folderu głównego są do niego przenoszone (prawdziwe przeniesienie zakładki).
+ * Zwraca akcję „Cofnij”.
+ */
+export async function placeInLane(ids, li, pos = Infinity, { silent = false } = {}) {
+  const w = ws();
+  const lanes = reconcileLanes(w);
+  if (!lanes[li]) return null;
+  const before = JSON.parse(JSON.stringify(lanes));
+  const orig = ids.filter((id) => !isV(id) && bm.get(id)).map((id) => ({ id, parentId: bm.get(id).parentId, index: bm.get(id).index }));
+  const target = lanes[li];
+  let p = Math.min(pos, target.items.length);
+  for (const id of ids) {
+    const k = target.items.indexOf(id);
+    if (k >= 0 && k < p) p--;
+  }
+  for (const l of lanes) l.items = l.items.filter((x) => !ids.includes(x));
+  target.items.splice(p, 0, ...ids);
+  w.lanes = lanes;
+  const outside = orig.filter((o) => o.parentId !== w.rootId).map((o) => o.id);
+  markAnims('flash:', ids);
+  if (outside.length) {
+    commit('workspaces', { render: false });
+    await bm.moveMany(outside, { parentId: w.rootId });
+  } else {
+    commit('workspaces');
+  }
+  const undo = undoable('przeniesienie', async () => {
+    w.lanes = before;
+    commit('workspaces', { render: false });
+    await bm.batch(async () => {
+      for (const o of [...orig].sort((a, b) => a.index - b.index)) {
+        if (o.parentId === w.rootId || !bm.get(o.parentId)) continue;
+        try { await chrome.bookmarks.move(o.id, { parentId: o.parentId, index: o.index }); } catch { /* zniknęło */ }
+      }
+    });
+    markAnims('flash:', ids);
+    commit('workspaces');
+  });
+  if (!silent && outside.length) toast(`Wyjęto z folderu do kolumny ${li + 1}`, { icon: 'move', action: undo, timeout: 4000 });
+  return undo;
+}
+
+/** Strzałki ↑↓←→ dla elementów w kolumnach. Zwraca true/false albo null, gdy element nie jest w układzie kolumn. */
+export function laneCanArrange(node, dir, w = ws()) {
+  if (!lanesOn(w) || !node) return null;
+  const lanes = w.lanes || [];
+  const at = laneOf(node.id, w);
+  if (at) {
+    if (dir === 'up') return at.pos > 0;
+    if (dir === 'down') return at.pos < lanes[at.li].items.length - 1;
+    if (dir === 'left') return at.li > 0;
+    return at.li < lanes.length - 1;
+  }
+  if (dir === 'up' || dir === 'down') return null; // w folderze – zwykła kolejność folderu
+  const top = topLaneOf(node.id, w);
+  if (!top) return null;
+  return dir === 'left' ? top.li > 0 : top.li < lanes.length - 1;
+}
+
+export async function laneArrange(id, dir, w = ws()) {
+  const lanes = reconcileLanes(w);
+  const at = laneOf(id, w);
+  if (at) {
+    if (dir === 'up' || dir === 'down') {
+      const items = lanes[at.li].items;
+      const j = at.pos + (dir === 'up' ? -1 : 1);
+      if (j < 0 || j >= items.length) return false;
+      [items[at.pos], items[j]] = [items[j], items[at.pos]];
+      markAnim('flash:' + id);
+      commit('workspaces');
+      return true;
+    }
+    const li = at.li + (dir === 'left' ? -1 : 1);
+    if (!lanes[li]) return false;
+    const undo = await placeInLane([id], li, at.pos, { silent: true });
+    toast(`Przeniesiono do kolumny ${li + 1}`, { icon: dir === 'left' ? 'arrowLeft' : 'arrowRight', action: undo, timeout: 2500 });
+    return true;
+  }
+  const top = topLaneOf(id, w);
+  if (!top) return false;
+  const li = top.li + (dir === 'left' ? -1 : 1);
+  if (!lanes[li]) return false;
+  await placeInLane([id], li, Infinity);
+  return true;
+}
+
+/* ---------------- Rysowanie ---------------- */
+
+export function renderLanes(w) {
+  const lanes = reconcileLanes(w);
+  const root = bm.get(w.rootId);
+  if (!root) return emptyState(w);
+  const filter = filterActive();
+  let any = false;
+  const grid = h('div', { class: ['lanes', S.global.showHidden && 'show-hidden'], style: { '--cols': lanes.length } },
+    lanes.map((lane, li) => {
+      const v = laneView(w, lane, li, lanes.length);
+      if (v.querySelector('.row, .lane-folder')) any = true;
+      return v;
+    }));
+  if (filter && !any) return emptySearch();
+  if (!filter && !(root.children || []).length && !lanes.some((l) => l.items.length)) return emptyState(w);
+  return grid;
+}
+
+function sortedItems(w, items) {
+  if (w.sort.mode === 'manual') return items;
+  const virt = items.filter(isV);
+  const nodes = sortNodes(items.filter((x) => !isV(x)).map((id) => bm.get(id)).filter(Boolean)).map((n) => n.id);
+  return [...virt, ...nodes];
+}
+
+function laneView(w, lane, li, total) {
+  const filter = filterActive();
+  const captions = w.board.captions;
+  const blocks = [];
+  sortedItems(w, lane.items).forEach((id) => {
+    const pos = lane.items.indexOf(id);
+    if (isV(id)) {
+      const b = virtualBlock(w, id, li, pos);
+      if (b) blocks.push(b);
+      return;
+    }
+    const n = bm.get(id);
+    if (!n || isHidden(id)) return;
+    if (n.url) {
+      if (filter && !matches(n)) return;
+      blocks.push(laneBookmark(n, li, pos, captions));
+    } else {
+      const b = folderBlock(w, n, li, pos, captions);
+      if (b) blocks.push(b);
+    }
+  });
+
+  const pill = h('button', {
+    class: ['lane-pill', (lane.name || lane.icon) && 'named'],
+    draggable: 'true',
+    'data-drag-lane': li,
+    'data-tip': lane.name ? 'Opcje kolumny „' + lane.name + '”' : 'Opcje kolumny (nazwa, kolor, przesuwanie)',
+    onClick: (e) => laneMenu(li, e.currentTarget),
+    onContextmenu: (e) => { e.preventDefault(); laneMenu(li, e.currentTarget); },
+  },
+  lane.icon ? (lane.icon.startsWith('data:') ? h('img', { class: 'lane-ico', src: lane.icon, width: 14, height: 14 }) : h('span', { class: 'emoji' }, lane.icon)) : null,
+  lane.name ? h('span', { class: 'lane-name' }, lane.name) : null,
+  icon('moreH', 15));
+
+  const body = h('div', { class: 'lane-body', 'data-drop': 'lane', 'data-lane': li },
+    blocks.length ? blocks : filter ? null : h('div', { class: 'lane-empty' }, icon('plus', 14), 'Przeciągnij tu zakładki'));
+
+  return h('div', {
+    class: ['lane', lane.color && 'colored'],
+    'data-lane-idx': li,
+    style: lane.color ? { '--lane-color': lane.color } : null,
+  }, h('div', { class: 'lane-head' }, pill), body);
+}
+
+function asLaneItem(el, li, pos) {
+  el.classList.add('lane-item');
+  el.dataset.drop = 'laneitem';
+  el.dataset.lane = li;
+  el.dataset.pos = pos;
+  return el;
+}
+
+function laneBookmark(n, li, pos, captions) {
+  return asLaneItem(bookmarkRow(n, { captions }), li, pos);
+}
+
+function folderBlock(w, n, li, pos, captions) {
+  const filter = filterActive();
+  const collapsed = !!w.collapsed[n.id] && !filter;
+  const meta = getMeta(n.id);
+  let kids;
+  if (filter) {
+    kids = bm.bookmarksIn(n).filter(matches);
+    // nazwa folderu pasuje do wyszukiwania – pokaż całą jego zawartość
+    if (!kids.length && matches({ ...n, url: ' ', title: bm.folderTitle(n) })) kids = bm.bookmarksIn(n).filter((b) => !isHidden(b.id));
+    if (!kids.length) return null;
+  } else {
+    kids = sortNodes(n.children || []);
+  }
+  const toggle = () => {
+    if (w.collapsed[n.id]) {
+      delete w.collapsed[n.id];
+      markAnim('lf:' + n.id);
+    } else w.collapsed[n.id] = true;
+    commit('workspaces');
+  };
+  const head = h('div', {
+    class: ['lane-folder', collapsed && 'collapsed'],
+    tabindex: 0,
+    'data-folder-id': n.id,
+    onClick: (e) => {
+      if (e.target.closest('button')) return;
+      if (ui.selectMode) return toggleSelect(n.id);
+      toggle();
+    },
+    onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } },
+  },
+  meta.icon ? nodeIcon(n, 15) : icon('folder', 15, 'folder-ico'),
+  h('span', { class: 'lf-title', title: bm.folderTitle(n) }, hl(bm.folderTitle(n))),
+  h('span', { class: 'count' }, String(bm.countIn(n))),
+  h('span', { class: 'lf-tools' },
+    h('button', { class: 'icon-btn sm', 'data-tip': 'Otwórz w galerii', onClick: () => { w.view = 'gallery'; commit('workspaces'); openFolder(n.id); } }, icon('grid', 14)),
+    h('button', { class: 'icon-btn sm', 'data-tip': 'Opcje folderu', onClick: (e) => itemMenu(n, e.currentTarget) }, icon('moreV', 14))),
+  icon('chevronDown', 14, 'lf-chev'));
+  common(head, n);
+  asLaneItem(head, li, pos);
+  head.dataset.folder = '1';
+
+  const body = collapsed ? null : applyAnim(h('div', { class: 'lane-folder-body', 'data-drop': 'folder', 'data-folder-id': n.id },
+    kids.length
+      ? kids.map((c) => (c.url ? bookmarkRow(c, { captions, showPath: filter && c.parentId !== n.id }) : folderRow(c, { captions })))
+      : h('div', { class: 'empty-sm' }, 'Pusty folder – przeciągnij tu zakładki')), 'lf:' + n.id, 'expand', 340);
+
+  return h('div', {
+    class: ['lane-block', meta.color && 'colored'],
+    'data-block': n.id,
+    style: meta.color ? { '--sec-color': meta.color } : null,
+  }, head, body);
+}
+
+function virtualBlock(w, key, li, pos) {
+  const v = VIRTUAL[key];
+  let items = virtualItems(key);
+  if (filterActive()) items = items.filter(matches);
+  if (filterActive() && !items.length) return null;
+  const collapsed = !!w.collapsed[key] && !filterActive();
+  const head = h('div', {
+    class: ['lane-folder', 'virtual', collapsed && 'collapsed'],
+    tabindex: 0,
+    draggable: 'true',
+    'data-drag-vkey': key,
+    'data-drop': 'laneitem',
+    'data-lane': li,
+    'data-pos': pos,
+    onClick: (e) => {
+      if (e.target.closest('button')) return;
+      if (w.collapsed[key]) delete w.collapsed[key];
+      else w.collapsed[key] = true;
+      commit('workspaces');
+    },
+  },
+  icon(v.icon, 15, 'folder-ico'),
+  h('span', { class: 'lf-title' }, v.title),
+  h('span', { class: 'count' }, String(items.length)),
+  h('span', { class: 'lf-tools' },
+    h('button', { class: 'icon-btn sm', 'data-tip': 'Ukryj tę kolumnę wirtualną', onClick: () => { w.content[v.field] = false; commit('workspaces'); } }, icon('eyeOff', 14))),
+  icon('chevronDown', 14, 'lf-chev'));
+  const body = collapsed ? null : h('div', { class: 'lane-folder-body' },
+    items.length ? items.map((n) => bookmarkRow(n, { captions: w.board.captions })) : h('div', { class: 'empty-sm' }, 'Na razie pusto'));
+  return h('div', { class: 'lane-block virtual' }, head, body);
+}
+
+/* ---------------- Menu kolumny (pigułka „⋯”) ---------------- */
+
+export function laneMenu(li, anchor) {
+  const w = ws();
+  const lanes = reconcileLanes(w);
+  const lane = lanes[li];
+  if (!lane) return;
+  let p;
+  const name = h('input', { class: 'input', value: lane.name || '', placeholder: 'Nazwa kolumny', maxlength: 40 });
+  const saveName = () => {
+    const v = name.value.trim();
+    if (v !== (lane.name || '')) {
+      lane.name = v;
+      commit('workspaces');
+    }
+  };
+  name.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { saveName(); p.close(); }
+    if (e.key === 'Escape') p.close();
+  });
+  const iconBtn = h('button', {
+    class: 'icon-btn boxed',
+    'data-tip': 'Ikona kolumny',
+    onClick: () => {
+      saveName();
+      iconPicker({ current: lane.icon || '', onPick: (v) => { lane.icon = v || ''; commit('workspaces'); } });
+    },
+  }, lane.icon && !lane.icon.startsWith('data:') ? h('span', { class: 'emoji', style: { fontSize: '18px' } }, lane.icon) : icon('smile', 18));
+
+  const realIds = lane.items.filter((x) => !isV(x) && bm.get(x));
+  const urls = realIds.flatMap((id) => { const n = bm.get(id); return n.url ? [n.url] : bm.bookmarksIn(n).map((b) => b.url); });
+
+  const box = h('div', { class: 'col-menu lane-menu' },
+    h('div', { class: 'row-gap' }, name, iconBtn),
+    h('div', { class: 'cm-sep' }),
+    h('div', { class: 'cm-label' }, 'Zarządzaj'),
+    h('div', { class: 'cm-grid' },
+      h('button', { class: 'btn', disabled: !urls.length, onClick: async () => { p.close(); await bm.openMany(urls, { title: lane.name || 'Kolumna ' + (li + 1) }); } }, icon('external', 15), 'Otwórz wszystkie'),
+      h('button', { class: 'btn', onClick: async () => { p.close(); const f = await newFolderDialog(w.rootId); if (f && f.parentId === w.rootId) placeInLane([f.id], li, Infinity, { silent: true }); } }, icon('folderPlus', 15), 'Nowy folder'),
+      h('button', { class: 'btn', onClick: async () => { p.close(); const n = await newBookmarkDialog(w.rootId); if (n && n.parentId === w.rootId) placeInLane([n.id], li, Infinity, { silent: true }); } }, icon('bookmarkPlus', 15), 'Nowa zakładka')),
+    h('div', { class: 'cm-sep' }),
+    h('div', { class: 'cm-label' }, 'Kolor kolumny'),
+    colorDots(FOLDER_COLORS, lane.color || '', (c) => { lane.color = c || ''; commit('workspaces'); }, { none: true, custom: true }),
+    h('div', { class: 'cm-sep' }),
+    h('div', { class: 'cm-cols' },
+      h('div', null, h('div', { class: 'cm-label' }, 'Ułóż'),
+        h('div', { class: 'seg' },
+          h('button', { class: 'seg-btn', disabled: li === 0, 'data-tip': 'Przesuń kolumnę w lewo', onClick: () => { saveName(); p.close(); moveLane(li, li - 1); } }, icon('chevronLeft', 15)),
+          h('button', { class: 'seg-btn', disabled: li === lanes.length - 1, 'data-tip': 'Przesuń kolumnę w prawo', onClick: () => { saveName(); p.close(); moveLane(li, li + 1); } }, icon('chevronRight', 15)))),
+      h('div', null, h('div', { class: 'cm-label' }, 'Dodaj kolumnę'),
+        h('div', { class: 'seg' },
+          h('button', { class: 'seg-btn', disabled: lanes.length >= 8, onClick: () => { saveName(); p.close(); addLane(li); } }, icon('plus', 14), 'Lewo'),
+          h('button', { class: 'seg-btn', disabled: lanes.length >= 8, onClick: () => { saveName(); p.close(); addLane(li + 1); } }, icon('plus', 14), 'Prawo')))),
+    h('div', { class: 'ip-foot lane-foot' },
+      h('button', { class: 'btn danger wide', disabled: lanes.length <= 1, onClick: () => { saveName(); p.close(); deleteLane(li); } },
+        icon('trash', 16), h('span', { class: 'grow', style: { textAlign: 'left' } }, 'Usuń kolumnę'), h('kbd', null, 'Del'))));
+  box.addEventListener('keydown', (e) => {
+    if (/INPUT/.test(e.target.tagName)) return;
+    if (e.key === 'Delete' && lanes.length > 1) { e.preventDefault(); e.stopPropagation(); p.close(); deleteLane(li); }
+  });
+  p = popover(anchor, box, { placement: 'bottom-center', onClose: saveName });
+  return p;
+}
+
+export function moveLane(from, to) {
+  const w = ws();
+  const lanes = reconcileLanes(w);
+  if (to < 0 || to >= lanes.length || from === to) return;
+  const [l] = lanes.splice(from, 1);
+  lanes.splice(to, 0, l);
+  w.lanes = lanes;
+  markAnim('lane:' + l.id);
+  commit('workspaces');
+}
+
+export function addLane(at) {
+  const w = ws();
+  const lanes = reconcileLanes(w);
+  if (lanes.length >= 8) return toast('Maksymalnie 8 kolumn.');
+  const l = newLane();
+  lanes.splice(at, 0, l);
+  w.lanes = lanes;
+  w.board.cols = lanes.length;
+  markAnim('lane:' + l.id);
+  commit('workspaces');
+}
+
+/** Usuwa kolumnę: pustą od razu; z zawartością – pyta, czy przenieść ją do sąsiedniej kolumny, czy wyrzucić do kosza. */
+export function deleteLane(li) {
+  const w = ws();
+  const lanes = reconcileLanes(w);
+  const lane = lanes[li];
+  if (!lane || lanes.length <= 1) return;
+  const before = JSON.parse(JSON.stringify(lanes));
+  const beforeCols = w.board.cols;
+  const restore = () => { w.lanes = before; w.board.cols = beforeCols; commit('workspaces'); };
+  const drop = () => {
+    lanes.splice(li, 1);
+    w.lanes = lanes;
+    w.board.cols = lanes.length;
+  };
+  const real = lane.items.filter((x) => !isV(x) && bm.get(x));
+  const label = lane.name ? `„${lane.name}”` : `nr ${li + 1}`;
+  if (!real.length) {
+    const virt = lane.items.filter(isV);
+    drop();
+    if (virt.length) lanes[Math.max(0, li - 1)].items.push(...virt);
+    commit('workspaces');
+    toast(`Usunięto kolumnę ${label}`, { icon: 'trash', action: undoable('usunięcie kolumny', restore) });
+    return;
+  }
+  const neighbour = li > 0 ? li - 1 : 1;
+  const count = real.reduce((a, id) => a + (bm.get(id).url ? 1 : 1 + bm.countIn(bm.get(id))), 0);
+  const m = modal({
+    title: `Usunąć kolumnę ${label}?`,
+    width: 460,
+    body: h('p', { class: 'confirm-text' }, `W kolumnie jest ${nItems(real.length)} (razem ${count} zakładek i folderów). Możesz przenieść je do sąsiedniej kolumny albo usunąć razem z kolumną – trafią do kosza.`),
+    footer: [
+      h('button', { class: 'btn ghost', onClick: () => m.close() }, 'Anuluj'),
+      h('button', { class: 'btn', onClick: () => {
+        m.close();
+        const items = lane.items;
+        drop();
+        const target = lanes[neighbour > li ? li : neighbour];
+        target.items.push(...items);
+        markAnims('flash:', items);
+        commit('workspaces');
+        toast(`Zawartość przeniesiona do sąsiedniej kolumny`, { icon: 'columns', action: undoable('usunięcie kolumny', restore) });
+      } }, icon('columns', 15), 'Przenieś zawartość'),
+      h('button', { class: 'btn danger-solid', onClick: async () => {
+        m.close();
+        const virt = lane.items.filter(isV);
+        drop();
+        if (virt.length) lanes[Math.max(0, li - 1)].items.push(...virt);
+        commit('workspaces');
+        await deleteWithUndo(real);
+      } }, icon('trash', 15), 'Usuń z zawartością'),
+    ],
+  });
+}
