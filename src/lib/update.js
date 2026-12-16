@@ -235,10 +235,28 @@ async function fetchPackage(latest) {
   return { files, manifest };
 }
 
+/** Wykonuje fn dla elementów, najwyżej `limit` naraz. */
+async function pool(items, limit, fn) {
+  let i = 0;
+  const worker = async () => {
+    while (i < items.length) await fn(items[i++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+/** Podfoldery tworzone raz, także gdy kilka zapisów naraz prosi o ten sam folder. */
+const dirCache = new WeakMap();
+function subdir(parent, name) {
+  let m = dirCache.get(parent);
+  if (!m) dirCache.set(parent, (m = new Map()));
+  if (!m.has(name)) m.set(name, parent.getDirectoryHandle(name, { create: true }));
+  return m.get(name);
+}
+
 async function writeFile(dir, path, data) {
   const parts = path.split('/');
   let d = dir;
-  for (const seg of parts.slice(0, -1)) d = await d.getDirectoryHandle(seg, { create: true });
+  for (const seg of parts.slice(0, -1)) d = await subdir(d, seg);
   const fh = await d.getFileHandle(parts[parts.length - 1], { create: true });
   const w = await fh.createWritable();
   await w.write(data);
@@ -279,10 +297,17 @@ export async function installUpdate(latest, onStep = () => {}) {
   await verifyFolder(dir);
   onStep('Pobieranie wersji ' + latest.version + '…');
   const { files, manifest } = await fetchPackage(latest);
-  onStep('Zapisywanie plików…');
   const from = currentVersion();
-  // manifest.json na końcu: przerwany zapis zostawia starą wersję w manifeście
-  for (const [path, data] of files) if (path !== 'manifest.json') await writeFile(dir, path, data);
+  // manifest.json na końcu: przerwany zapis zostawia starą wersję w manifeście.
+  // Zapis równoległy: przeglądarka (zwłaszcza Brave) skanuje każdy zapisany .js/.html
+  // i potrafi czekać na to kilka sekund na plik – po kolei trwałoby to minuty.
+  const todo = [...files].filter(([path]) => path !== 'manifest.json');
+  let done = 0;
+  onStep(`Zapisywanie plików… 0/${todo.length}`);
+  await pool(todo, 12, async ([path, data]) => {
+    await writeFile(dir, path, data);
+    onStep(`Zapisywanie plików… ${++done}/${todo.length}`);
+  });
   for (const p of await staleFiles(dir, new Set(files.keys()))) await removeFile(dir, p).catch(() => {});
   await writeFile(dir, 'manifest.json', files.get('manifest.json'));
   await chrome.storage.local.set({ justUpdated: { from, to: manifest.version, notes: latest.notes, url: latest.url, at: Date.now() } });
