@@ -33,6 +33,8 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 
 ## Co nowego w 2.4
 
+- **2.4.2:** wydanie testowe aktualizatora – bez zmian w działaniu Tablicy.
+
 - **2.4.1:** aktualizator najpierw sprawdza, czy wskazany folder to Tablica (czytelniejszy komunikat przy złym folderze), a folder z ukrytym `.git` można zaktualizować po potwierdzeniu zamiast odsyłać do `git pull`.
 
 - **Kod przenosin** – Ustawienia → Kopia zapasowa → „Utwórz kod”: wszystkie zakładki, układ kolumn, przestrzenie, motywy, notatki, tagi i przypomnienia w jednym tekście do skopiowania (opcjonalnie zaszyfrowanym hasłem). Na drugim komputerze „Wklej kod” – Tablica dopasuje zakładki po folderze i adresie, utworzy tylko brakujące i ustawi wszystko tak samo. Bez serwera i bez kont, działa między Brave, Chrome, Edge i Operą.
