@@ -18,6 +18,8 @@ Rozpakuj Tablicę do **stałego folderu** (np. `C:\Wtyczka\Tablica`) – przegl�
 
 **Ustawienia → Aktualizacje → Sprawdź → Aktualizuj.** Za pierwszym razem przeglądarka poprosi o dostęp do GitHuba i o wskazanie folderu Tablicy (tego z punktu 4 instalacji). Tablica pobierze nową wersję, sprawdzi ją, podmieni pliki w folderze i sama się przeładuje – ustawienia, układ i notatki zostają. Nowe wersje sprawdza też sama raz dziennie.
 
+**Brave:** wybór folderu jest tam domyślnie wyłączony. Wpisz w pasku adresu `brave://flags/#file-system-access-api`, ustaw **File System Access API** na **Enabled** i uruchom Brave ponownie (to samo włącza też kopię zapasową do folderu). W Chrome i Edge działa od razu.
+
 Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij ↻ przy Tablicy w `brave://extensions`.
 
 ## Co potrafi
@@ -30,6 +32,8 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
 ## Co nowego w 2.3
+
+- **2.3.1:** Tablica sama wykrywa, że w folderze są nowsze pliki niż działająca wersja, i pokazuje przycisk „Przeładuj”. W Brave podpowiada, jak włączyć wybór folderu, a przy dostępie do GitHuba pokazuje prawdziwą przyczynę błędu zamiast milczeć.
 
 - **Aktualizacje z poziomu Tablicy** – Ustawienia → Aktualizacje: sprawdzanie nowej wersji na GitHubie, lista zmian i przycisk „Aktualizuj”, który sam podmienia pliki i przeładowuje rozszerzenie. Po aktualizacji pokazuje się okienko „Co nowego”.
 - Tę jedną wersję (2.3) trzeba jeszcze zainstalować ręcznie – kolejne przyjdą już przyciskiem.

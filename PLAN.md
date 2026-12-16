@@ -154,6 +154,7 @@ Prototyp w tym folderze (`newtab.*`, `background.js`) to szkic. Część logiki 
 - [x] 17.2 „Aktualizuj”: pobranie paczki, rozpakowanie w przeglądarce, pełne sprawdzenie przed zapisem, zapis do wskazanego folderu Tablicy (File System Access), usunięcie starych plików z src/css/icons, przeładowanie
 - [x] 17.3 Ochrona: folder musi mieć ten sam manifest co działająca Tablica; repozytorium Git → komunikat o git pull; wersja ze sklepu – bez aktualizatora
 - [x] 17.4 Okienko „Co nowego” po aktualizacji, codzienne sprawdzanie z powiadomieniem (do wyłączenia)
+- [x] 17.6 2.3.1: wykrywanie nieprzeładowanej wersji (przycisk „Przeładuj”), instrukcja flagi Brave dla wyboru folderu, czytelne błędy dostępu do GitHuba, jedna prośba o zgodę na kliknięcie
 - [ ] 17.5 Stały identyfikator rozszerzenia (`key` w manifeście) – wymaga jednorazowego eksportu/importu kopii u użytkowników
 
 ## Poprawki

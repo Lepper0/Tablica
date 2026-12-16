@@ -1435,3 +1435,4 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 .modal .update-notes { max-height: 60vh; overflow: auto; }
 .update-error { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(244, 63, 94, .35); background: rgba(244, 63, 94, .08); font-size: 13px; }
 .chip.ok { display: inline-flex; align-items: center; gap: 5px; color: #10b981; border-color: rgba(16, 185, 129, .4); }
+.update-reload { border-color: rgba(var(--accent-rgb), .5); background: rgba(var(--accent-rgb), .1); }

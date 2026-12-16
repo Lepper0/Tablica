@@ -50,8 +50,49 @@ async function setState(patch) {
 }
 
 export const hasAccess = () => chrome.permissions.contains({ origins: ORIGINS }).catch(() => false);
-/** Wymaga kliknięcia użytkownika. */
-export const askAccess = () => chrome.permissions.request({ origins: ORIGINS }).catch(() => false);
+
+/** Wersja z manifest.json na dysku – różna od działającej, gdy pliki podmieniono bez przeładowania. */
+export async function diskVersion() {
+  try {
+    return (await (await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })).json()).version;
+  } catch {
+    return null;
+  }
+}
+
+/** Uprawnienie do GitHuba z manifestu, który faktycznie działa (bez przeładowania go tam nie ma). */
+const accessDeclared = () => (chrome.runtime.getManifest().optional_host_permissions || []).some((o) => o.includes('api.github.com'));
+
+/** Prośba o dostęp do GitHuba (wymaga kliknięcia). Rzuca UpdateError z wyjaśnieniem, gdy się nie da. */
+export async function askAccess() {
+  if (!accessDeclared()) throw new UpdateError('Przeładuj Tablicę, żeby włączyć aktualizacje (przycisk „Przeładuj” wyżej albo ↻ przy Tablicy w ustawieniach rozszerzeń).');
+  let ok;
+  try {
+    ok = await chrome.permissions.request({ origins: ORIGINS });
+  } catch (e) {
+    throw new UpdateError('Przeglądarka nie pozwoliła poprosić o dostęp: ' + e.message);
+  }
+  if (!ok) throw new UpdateError('Bez dostępu do GitHuba nie da się sprawdzić ani pobrać nowej wersji.');
+  return true;
+}
+
+/** Przeładowanie rozszerzenia z plików na dysku; po nim otworzy się nowa karta z „Co nowego”. */
+export async function reloadFromDisk(notes = '') {
+  const to = await diskVersion();
+  if (to) await chrome.storage.local.set({ justUpdated: { from: currentVersion(), to, notes, at: Date.now() } });
+  chrome.runtime.reload();
+}
+
+/** Czy przeglądarka pozwala wybrać folder (Brave domyślnie nie pozwala). */
+export const canPickFolder = () => typeof window.showDirectoryPicker === 'function';
+export const isBrave = () => !!navigator.brave;
+export const FS_FLAG = 'brave://flags/#file-system-access-api';
+
+export function noPickerMessage() {
+  return isBrave()
+    ? `Brave ma domyślnie wyłączony wybór folderów. Otwórz ${FS_FLAG}, ustaw „File System Access API” na Enabled i uruchom przeglądarkę ponownie.`
+    : 'Ta przeglądarka nie pozwala wybrać folderu.';
+}
 
 async function gh(path) {
   let r;
@@ -114,7 +155,7 @@ export async function verifyFolder(dir) {
 
 /** Okno wyboru folderu (wymaga kliknięcia). Zapamiętuje folder tylko, gdy to właściwa Tablica. */
 export async function chooseFolder() {
-  if (!window.showDirectoryPicker) throw new UpdateError('Ta przeglądarka nie pozwala wybrać folderu.');
+  if (!canPickFolder()) throw new UpdateError(noPickerMessage());
   const dir = await window.showDirectoryPicker({ id: 'tablica-app', mode: 'readwrite' });
   await verifyFolder(dir);
   await idbSet(DIR_KEY, dir);
