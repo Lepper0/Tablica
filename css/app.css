@@ -1461,3 +1461,12 @@ body.ready #fx { animation: fadeIn 1.2s ease backwards; }
 .filter-color.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
 .cm-row { display: flex; align-items: center; gap: 10px; }
 .pal-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+/* przeciąganie: paski „nowa kolumna” po bokach kolumn */
+.lane { position: relative; }
+.lane-edge { display: none; position: absolute; top: 0; bottom: 0; min-height: 160px; width: 14px; border-radius: 7px; z-index: 3; }
+.lane-edge.left { left: -15px; }
+.lane-edge.right { right: -15px; }
+body.dnd-on .lane-edge { display: block; }
+body.dnd-on .lane-edge::after { content: ''; position: absolute; inset: 8px 5px; border-radius: 3px; background: rgba(var(--accent-rgb), .18); transition: background-color .15s; }
+.lane-edge.drop-into::after { background: var(--accent) !important; box-shadow: 0 0 12px rgba(var(--accent-rgb), .6); }

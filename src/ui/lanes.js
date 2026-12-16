@@ -287,6 +287,8 @@ export function topLaneOf(id, w = ws()) {
  */
 export async function placeInLane(ids, li, pos = Infinity, { silent = false } = {}) {
   const w = ws();
+  // świeżo utworzone zakładki mogą jeszcze nie być w pamięci – inaczej układ by je zgubił
+  if (ids.some((id) => !isV(id) && !bm.get(id))) await bm.refresh();
   const lanes = reconcileLanes(w);
   if (!lanes[li]) return null;
   const before = JSON.parse(JSON.stringify(lanes));
@@ -491,7 +493,15 @@ function laneView(w, lane, li, total) {
     class: ['lane', lane.color && 'colored'],
     'data-lane-idx': li,
     style: lane.color ? { '--lane-color': lane.color } : null,
-  }, h('div', { class: 'lane-head' }, pill), body);
+  }, h('div', { class: 'lane-head' }, pill), body, ...laneEdges(w, lane, li));
+}
+
+/** Paski po bokach kolumny (widoczne tylko w trakcie przeciągania): upuszczenie tworzy w tym miejscu nową kolumnę. */
+function laneEdges(w, lane, li) {
+  const lanes = w.lanes || [];
+  const same = (i) => lanes[i] && lanes[i].group === lane.group;
+  const edge = (side, at) => h('div', { class: ['lane-edge', side], 'data-drop': 'lanegap', 'data-gap-at': at, 'data-group': lane.group || '', 'data-tip': 'Upuść, żeby utworzyć nową kolumnę' });
+  return [same(li - 1) ? null : edge('left', li), edge('right', li + 1)];
 }
 
 function asLaneItem(el, li, pos) {
