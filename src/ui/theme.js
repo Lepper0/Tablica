@@ -2,6 +2,7 @@
 
 import { S, ws, commit } from '../lib/store.js';
 import { setFx } from './fx.js';
+import { usedPhotoIds } from './widgets2.js';
 
 /* Motywy specjalne: gotowe zestawy – motyw, akcent, tło i animowany efekt. season = miesiące (0–11), kiedy pasują najbardziej. */
 export const SPECIAL_THEMES = [
@@ -100,7 +101,7 @@ export function setBgImage(w, dataUrl) {
 
 /** Usuwa obrazki, do których nic już nie odsyła (żadna przestrzeń ani zapamiętany wygląd). */
 export function pruneImages() {
-  const used = new Set();
+  const used = usedPhotoIds();
   for (const w of S.workspaces) {
     for (const v of [w.bg?.image, w.lookBackup?.bg?.image]) if (v && v.startsWith('img:')) used.add(v.slice(4));
   }

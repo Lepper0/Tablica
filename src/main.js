@@ -17,6 +17,7 @@ import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.
 import { autoMirror } from './ui/backup.js';
 import { showWhatsNew, autoCheck } from './ui/updates.js';
 import { maybeBrowserNewTab } from './lib/browser.js';
+import { datesToast } from './ui/widgets2.js';
 import { openPalette, currentTargetFolder } from './ui/palette.js';
 import { arrangeItem, setHidden } from './ui/itemPop.js';
 
@@ -376,6 +377,7 @@ async function init() {
   trackTabs();
   autoMirror();
   showWhatsNew();
+  setTimeout(datesToast, 1500);
   setTimeout(autoCheck, 3000);
 }
 

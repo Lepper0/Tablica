@@ -63,7 +63,10 @@ async function fireTimer(name) {
   w.finishedAt = Date.now();
   w.remaining = 0;
   await chrome.storage.local.set({ workspaces });
-  if (global.notifications !== false) notify(name, 'Minutnik', (w.label || 'Czas minął') + ' ⏰');
+  if (global.notifications !== false) {
+    if (w.mode === 'pomodoro') notify(name, 'Pomodoro', w.phase === 'break' ? 'Koniec przerwy – wracamy do pracy' : 'Czas na przerwę!');
+    else notify(name, 'Minutnik', (w.label || 'Czas minął') + ' ⏰');
+  }
 }
 
 async function dailyJobs() {

@@ -12,6 +12,7 @@ import { bookmarkRow, common, nodeIcon } from './items.js';
 import { reminderDialog, upcomingReminders } from './dialogs.js';
 import { remRow } from './header.js';
 import { openFolder } from './views.js';
+import { newWidgetDefaults, widgetMenuExtra, widgetBody2 } from './widgets2.js';
 
 export const WIDGET_TYPES = [
   { type: 'clock', name: 'Zegar i strefy czasowe', icon: 'clock' },
@@ -20,7 +21,14 @@ export const WIDGET_TYPES = [
   { type: 'reminders', name: 'Przypomnienia', icon: 'bell' },
   { type: 'timer', name: 'Minutnik', icon: 'timer' },
   { type: 'calendar', name: 'Kalendarz', icon: 'calendar' },
+  { type: 'countdown', name: 'Odliczanie do daty', icon: 'flame' },
+  { type: 'counter', name: 'Licznik', icon: 'hash' },
+  { type: 'snippets', name: 'Podręczne teksty', icon: 'copy' },
+  { type: 'photo', name: 'Ramka na zdjęcia', icon: 'image' },
+  { type: 'dates', name: 'Daty roczne (urodziny)', icon: 'heart' },
 ];
+
+const RENAMABLE = ['notes', 'todo', 'timer', 'countdown', 'counter', 'snippets', 'photo', 'dates'];
 
 const saveQuiet = debounce(() => commit('workspaces', { render: false }), 400);
 
@@ -84,6 +92,7 @@ export function addWidget(type) {
   if (type === 'todo') Object.assign(base, { title: 'Do zrobienia', items: [] });
   if (type === 'timer') Object.assign(base, { label: 'Minutnik', duration: 25 * 60, remaining: 25 * 60, running: false });
   if (type === 'clock') Object.assign(base, { zones: [] });
+  Object.assign(base, newWidgetDefaults(type));
   w.widgets.unshift(base);
   markAnim('w:' + base.id);
   S.global.sidebar.open = true;
@@ -105,7 +114,8 @@ function widgetCard(wd, i) {
   const t = WIDGET_TYPES.find((x) => x.type === wd.type) || WIDGET_TYPES[0];
   const title = wd.title || t.name;
   const menuItems = [
-    (wd.type === 'notes' || wd.type === 'todo' || wd.type === 'timer') && { icon: 'edit', label: 'Zmień nazwę…', run: async () => {
+    ...widgetMenuExtra(wd),
+    RENAMABLE.includes(wd.type) && { icon: 'edit', label: 'Zmień nazwę…', run: async () => {
       const v = await formDialog({ title: 'Nazwa widżetu', fields: [{ name: 'n', label: 'Nazwa', value: wd.title || wd.label || t.name }] });
       if (v) { if (wd.type === 'timer') wd.label = v.n; else wd.title = v.n; commit('workspaces'); }
     } },
@@ -205,7 +215,7 @@ function widgetBody(wd) {
     case 'timer': return timerW(wd);
     case 'calendar': return calendarW(wd);
     case 'clock': return clockW(wd);
-    default: return null;
+    default: return widgetBody2(wd);
   }
 }
 
@@ -260,29 +270,70 @@ function timerLeft(wd) {
   return wd.running ? (wd.endAt - Date.now()) / 1000 : wd.remaining ?? wd.duration;
 }
 
+/** Pomodoro: po końcu fazy przygotowuje następną (praca ↔ przerwa), bez startu. */
+function nextPhase(wd) {
+  wd.phase = wd.phase === 'break' ? 'focus' : 'break';
+  wd.duration = (wd.phase === 'break' ? wd.brk || 5 : wd.focus || 25) * 60;
+  wd.remaining = wd.duration;
+  wd.running = false;
+  wd.finishedAt = null;
+}
+
+function startTimer(wd) {
+  const alarm = `timer:${ws().id}:${wd.id}`;
+  if (!(wd.remaining > 0)) wd.remaining = wd.duration;
+  wd.endAt = Date.now() + wd.remaining * 1000;
+  wd.running = true;
+  wd.finishedAt = null;
+  chrome.alarms.create(alarm, { when: wd.endAt });
+  commit('workspaces');
+}
+
 function timerW(wd) {
   const w = ws();
   const alarm = `timer:${w.id}:${wd.id}`;
+  const pomo = wd.mode === 'pomodoro';
+  // faza skończyła się przy zamkniętej karcie (alarm w tle) – przygotuj następną
+  if (pomo && wd.finishedAt && !wd.running && wd.remaining === 0) { nextPhase(wd); commit('workspaces', { render: false }); }
   const finished = wd.finishedAt && !wd.running && wd.remaining === 0;
   const C = 2 * Math.PI * 54;
   const frac = Math.max(0, Math.min(1, timerLeft(wd) / (wd.duration || 1)));
   const disp = h('div', { class: ['timer-ring', wd.running && 'running', finished && 'finished'], 'data-wid': wd.id },
     h('div', { html: `<svg viewBox="0 0 120 120" width="100%" height="100%"><circle cx="60" cy="60" r="54" class="tr-bg"/><circle cx="60" cy="60" r="54" class="tr-fg" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(2)}" transform="rotate(-90 60 60)"/></svg>` }),
     h('div', { class: 'timer-display' }, fmtDur(timerLeft(wd))),
-    h('div', { class: 'timer-sub' }, finished ? 'Koniec!' : wd.running ? 'odliczam' : wd.remaining < wd.duration ? 'pauza' : Math.round(wd.duration / 60) + ' min'));
+    h('div', { class: 'timer-sub' }, (pomo ? (wd.phase === 'break' ? 'Przerwa · ' : 'Praca · ') : '') + (finished ? 'Koniec!' : wd.running ? 'odliczam' : wd.remaining < wd.duration ? 'pauza' : Math.round(wd.duration / 60) + ' min')));
   const set = (min) => { wd.duration = min * 60; wd.remaining = wd.duration; wd.running = false; wd.finishedAt = null; chrome.alarms.clear(alarm); commit('workspaces'); };
+  const setMode = (m) => {
+    wd.mode = m;
+    chrome.alarms.clear(alarm);
+    if (m === 'pomodoro') { wd.focus ||= 25; wd.brk ||= 5; wd.phase = 'break'; nextPhase(wd); } else set(Math.round(wd.duration / 60));
+    commit('workspaces');
+  };
+  const modeSeg = h('div', { class: 'seg sm timer-mode' },
+    h('button', { class: ['seg-btn', !pomo && 'active'], onClick: () => setMode('timer') }, 'Minutnik'),
+    h('button', { class: ['seg-btn', pomo && 'active'], onClick: () => setMode('pomodoro') }, 'Pomodoro'));
+  const pomoTools = h('div', { class: 'chips' },
+    h('button', { class: 'chip', 'data-tip': 'Długość pracy i przerwy', onClick: async () => {
+      const v = await formDialog({ title: 'Pomodoro', fields: [
+        { name: 'f', label: 'Praca (minuty)', type: 'number', value: String(wd.focus || 25) },
+        { name: 'b', label: 'Przerwa (minuty)', type: 'number', value: String(wd.brk || 5) },
+      ] });
+      if (!v) return;
+      wd.focus = Math.max(1, Number(v.f) || 25);
+      wd.brk = Math.max(1, Number(v.b) || 5);
+      if (!wd.running) { wd.phase = wd.phase === 'break' ? 'focus' : 'break'; nextPhase(wd); }
+      commit('workspaces');
+    } }, `${wd.focus || 25} / ${wd.brk || 5} min`),
+    h('button', { class: 'chip', 'data-tip': wd.phase === 'break' ? 'Pomiń przerwę' : 'Pomiń do przerwy', onClick: () => { chrome.alarms.clear(alarm); nextPhase(wd); commit('workspaces'); } }, 'Pomiń'));
   return [
+    modeSeg,
     disp,
     h('div', { class: 'timer-ctrl' },
       wd.running
         ? h('button', { class: 'btn sm', onClick: () => { wd.remaining = timerLeft(wd); wd.running = false; chrome.alarms.clear(alarm); commit('workspaces'); } }, icon('pause', 14), 'Pauza')
-        : h('button', { class: 'btn sm primary', onClick: () => {
-            if (!(wd.remaining > 0)) wd.remaining = wd.duration;
-            wd.endAt = Date.now() + wd.remaining * 1000; wd.running = true; wd.finishedAt = null;
-            chrome.alarms.create(alarm, { when: wd.endAt }); commit('workspaces');
-          } }, icon('play', 14), 'Start'),
+        : h('button', { class: 'btn sm primary', onClick: () => startTimer(wd) }, icon('play', 14), 'Start'),
       h('button', { class: 'btn sm ghost', onClick: () => set(wd.duration / 60) }, icon('rotate', 14))),
-    h('div', { class: 'chips' }, [5, 10, 15, 25, 45, 60].map((m) => h('button', { class: ['chip', wd.duration === m * 60 && 'active'], onClick: () => set(m) }, m + ' min')),
+    pomo ? pomoTools : h('div', { class: 'chips' }, [5, 10, 15, 25, 45, 60].map((m) => h('button', { class: ['chip', wd.duration === m * 60 && 'active'], onClick: () => set(m) }, m + ' min')),
       h('button', { class: 'chip', onClick: async () => {
         const v = await formDialog({ title: 'Własny czas', fields: [{ name: 'm', label: 'Minuty', type: 'number', value: String(Math.round(wd.duration / 60)) }] });
         const m = Number(v?.m);
@@ -302,8 +353,15 @@ export function tickWidgets() {
       wd.running = false;
       wd.remaining = 0;
       wd.finishedAt = Date.now();
-      commit('workspaces');
       if (S.global.sound) beep(4);
+      if (wd.mode === 'pomodoro') {
+        const wasBreak = wd.phase === 'break';
+        nextPhase(wd);
+        commit('workspaces');
+        toast(wasBreak ? 'Koniec przerwy – wracamy do pracy' : 'Czas na przerwę!', { timeout: 0, icon: 'timer', action: { label: 'Start', run: () => startTimer(wd) } });
+        continue;
+      }
+      commit('workspaces');
       toast(`${wd.label || 'Minutnik'}: czas minął!`, { timeout: 0, icon: 'timer' });
     } else if (el) {
       el.querySelector('.timer-display').textContent = fmtDur(timerLeft(wd));
