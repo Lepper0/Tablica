@@ -15,6 +15,7 @@ import { openSettings } from './ui/settings.js';
 import { filterActive, clearSelection, itemMenu } from './ui/items.js';
 import { newBookmarkDialog, deleteWithUndo, editNodeDialog } from './ui/dialogs.js';
 import { autoMirror } from './ui/backup.js';
+import { showWhatsNew, autoCheck } from './ui/updates.js';
 import { openPalette, currentTargetFolder } from './ui/palette.js';
 import { arrangeItem, setHidden } from './ui/itemPop.js';
 
@@ -371,6 +372,8 @@ async function init() {
   }, 1000);
   trackTabs();
   autoMirror();
+  showWhatsNew();
+  setTimeout(autoCheck, 3000);
 }
 
 init().catch((e) => {

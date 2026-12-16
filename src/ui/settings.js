@@ -19,6 +19,7 @@ import { iconPicker, rootPicker } from './dialogs.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders, tidyGroupBySite, sortFolder } from './tidy.js';
 import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapshot, chooseMirrorFolder, forgetMirrorFolder, writeMirror, mirrorHandle, exportBookmarksHtml } from './backup.js';
 import { restoreWidget } from './sidebar.js';
+import { updatesSection } from './updates.js';
 
 const SECTIONS = [
   { id: 'appearance', label: 'Wygląd', icon: 'palette', desc: 'Jak wygląda Tablica' },
@@ -32,6 +33,7 @@ const SECTIONS = [
   { id: 'trash', label: 'Kosz', icon: 'trash', desc: '' },
   { id: 'backup', label: 'Kopia zapasowa', icon: 'archive', desc: 'Zakładki synchronizuje przeglądarka; resztę trzymamy na tym urządzeniu' },
   { id: 'permissions', label: 'Uprawnienia', icon: 'shield', desc: 'Tablica prosi o dostęp dopiero, gdy funkcja go potrzebuje' },
+  { id: 'updates', label: 'Aktualizacje', icon: 'refresh', desc: 'Nowe wersje Tablicy prosto z GitHuba' },
   { header: '' },
   { id: 'shortcuts', label: 'Skróty klawiszowe', icon: 'keyboard', desc: 'Wszystko z klawiatury', kbd: '?' },
   { id: 'help', label: 'Pomoc i wskazówki', icon: 'help', desc: 'Jak najlepiej korzystać z Tablicy' },
@@ -125,6 +127,7 @@ function sectionBody(id, repaint) {
     case 'trash': return trash(repaint);
     case 'backup': return backup(repaint);
     case 'permissions': return permissions(repaint);
+    case 'updates': return updatesSection(repaint);
     case 'shortcuts': return shortcuts();
     case 'help': return help();
     default: return null;
@@ -492,7 +495,7 @@ function permissions(repaint) {
       row('Grupy kart', '„Otwórz wszystkie” wkłada karty do jednej grupy', toggle(groups, flip('tabGroups'))),
       row('Powiadomienia i alarmy', 'Przypomnienia i minutniki działające w tle', toggle(true, () => {}, { disabled: true })),
     ]),
-    h('p', { class: 'muted small' }, 'Tablica nie wysyła nigdzie żadnych danych – nie ma serwera ani konta. Wszystko zostaje w Twojej przeglądarce.'));
+    h('p', { class: 'muted small' }, 'Tablica nie wysyła nigdzie żadnych danych – nie ma serwera ani konta. Wszystko zostaje w Twojej przeglądarce. Jedyne połączenie to sprawdzanie aktualizacji na GitHubie (Ustawienia → Aktualizacje), które tylko pobiera informację o nowej wersji.'));
   });
   return box;
 }
