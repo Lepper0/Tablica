@@ -188,6 +188,7 @@ export function applyTheme() {
   root.style.setProperty('--folder-alpha', String(1 - (w.bg.folderAlpha || 0) / 100));
   root.classList.toggle('no-anim', !S.global.animations);
   root.classList.toggle('folder-caps', !!S.global.folderCaps);
+  root.classList.toggle('lanes-wrap', S.global.narrowLanes === 'wrap');
   root.classList.toggle('privacy', !!S.global.privacy);
 
   const bgEl = document.getElementById('bg');

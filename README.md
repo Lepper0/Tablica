@@ -31,6 +31,11 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz z wydarzeniami z plików .ics) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
 
+## Co nowego w 2.8.1 – przenosiny na inny komputer
+
+- **Kolumny zostają takie jak na dużym ekranie.** Na mniejszym ekranie (np. laptop) Tablica nie przestawia już kolumn do kolejnych rzędów – zwęża je, a gdy brakuje miejsca, przewiniesz je w bok (strzałki ‹ › i zanikanie przy krawędzi pokazują, że są dalej). Dawne zawijanie: **Ustawienia → Tablica i galeria → Na mniejszym ekranie → Zawijaj**.
+- **Kod przenosin zabiera obrazek tła** (zmniejszony do Full HD), więc motyw z własnym tłem wygląda na drugim komputerze tak samo. Ikonki-obrazki też są domyślnie w kodzie.
+
 ## Co nowego w 2.8.0 – kalendarze z plików .ics
 
 - **Import kalendarzy** z Google Calendar, Apple Kalendarza, Outlooka i innych – plik `.ics` albo cały ZIP z eksportu Google (Tablica sama go rozpakuje). Zaimportuj w **Ustawienia → Kalendarze**, z menu ⋯ widżetu Kalendarz albo po prostu upuść plik na widżet.

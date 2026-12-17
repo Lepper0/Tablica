@@ -19,6 +19,7 @@ import { showWhatsNew, autoCheck } from './ui/updates.js';
 import { maybeBrowserNewTab } from './lib/browser.js';
 import { datesToast } from './ui/widgets2.js';
 import { openPalette, currentTargetFolder } from './ui/palette.js';
+import { laneScroller } from './ui/lanes.js';
 import { arrangeItem, setHidden } from './ui/itemPop.js';
 
 /* ---------------- Renderowanie ---------------- */
@@ -53,6 +54,7 @@ function render() {
 
   const stage = document.getElementById('stage');
   const scroll = stage.scrollTop;
+  const laneScroll = sceneChanged ? [] : [...stage.querySelectorAll('.lanes')].map((g) => g.scrollLeft);
   const hadFocus = stage.contains(document.activeElement);
   const width = w.view === 'board' ? w.board.width : w.view === 'centered' ? w.centered.width : 'wide';
   const rowStyle = w.view === 'board' ? w.board.rowStyle : w.centered.rowStyle;
@@ -69,6 +71,8 @@ function render() {
   }
   tickClocks();
   stage.scrollTop = sceneChanged && !firstRender ? 0 : scroll;
+  // kolumny przewijane w bok (mniejszy ekran): strzałki, zanikanie krawędzi i zachowana pozycja
+  stage.querySelectorAll('.lanes').forEach((g, i) => laneScroller(g, laneScroll[i] || 0));
   applyEnter(stage);
   updateSearchCount(stage);
 

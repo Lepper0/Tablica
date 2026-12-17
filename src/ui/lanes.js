@@ -386,6 +386,35 @@ export async function laneArrange(id, dir, w = ws()) {
   return true;
 }
 
+/**
+ * Gdy kolumny nie mieszczą się na ekranie (tryb „Zachowaj kolumny”): owija siatkę, dodaje strzałki ‹ ›,
+ * zanikanie przy krawędziach i przywraca poprzednie przewinięcie.
+ */
+export function laneScroller(grid, scrollLeft = 0) {
+  if (grid.parentElement?.classList.contains('lanes-scroll')) return;
+  const wrap = h('div', { class: 'lanes-scroll' });
+  grid.replaceWith(wrap);
+  const step = (dir) => {
+    const lane = grid.querySelector('.lane');
+    grid.scrollBy({ left: dir * ((lane?.offsetWidth || 200) + 16), behavior: 'smooth' });
+  };
+  const left = h('button', { class: 'lanes-arrow l', 'data-tip': 'Poprzednie kolumny', onClick: () => step(-1) }, icon('chevronLeft', 16));
+  const right = h('button', { class: 'lanes-arrow r', 'data-tip': 'Kolejne kolumny (albo przewiń w bok; panel boczny B robi miejsce)', onClick: () => step(1) }, icon('chevronRight', 16));
+  wrap.append(grid, left, right);
+  const update = () => {
+    const max = grid.scrollWidth - grid.clientWidth;
+    wrap.classList.toggle('more-right', max > 4 && grid.scrollLeft < max - 4);
+    wrap.classList.toggle('more-left', grid.scrollLeft > 4);
+  };
+  grid.addEventListener('scroll', update, { passive: true });
+  // kółko myszy z Shift albo gładzik przewija w bok natywnie; tu tylko stan strzałek
+  requestAnimationFrame(() => {
+    if (scrollLeft) grid.scrollLeft = scrollLeft;
+    update();
+  });
+  new ResizeObserver(update).observe(grid);
+}
+
 /* ---------------- Rysowanie ---------------- */
 
 export function renderLanes(w) {
