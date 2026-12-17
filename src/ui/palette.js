@@ -7,6 +7,7 @@ import * as bm from '../lib/bm.js';
 import { domain, normalizeUrl } from '../lib/util.js';
 import { ui, rerender, markAnim } from '../app.js';
 import { modal } from './kit.js';
+import { importCalendars } from './calendars.js';
 import { SPECIAL_THEMES, applySpecial, clearSpecial, inSeason } from './theme.js';
 import { nodeIcon, openAllIn, itemMenu, COLOR_NAMES, activeFilterCount, clearFilters } from './items.js';
 import { newBookmarkDialog, newFolderDialog, reminderDialog } from './dialogs.js';
@@ -133,6 +134,8 @@ function commands() {
     { icon: 'eyeOff', title: 'Ukryte elementy', run: () => openSettings('content') },
     { icon: 'star', title: 'Ulubione', run: () => { const w2 = ws(); if (w2.view === 'board') { w2.content.favorites = true; commit('workspaces'); } else openFolder('favorites'); } },
     { icon: 'sessions', title: 'Sesje kart', run: openSessions },
+    { icon: 'calendar', title: 'Importuj kalendarz (.ics)', run: () => importCalendars() },
+    { icon: 'calendar', title: 'Ustawienia: Kalendarze', run: () => openSettings('calendars') },
     { icon: 'download', title: 'Zapisz otwarte karty jako sesję', run: () => saveCurrentTabs() },
     { icon: 'sparkles', title: 'Porządki: usuń duplikaty', run: () => tidyDuplicates() },
     { icon: 'sparkles', title: 'Porządki: wyczyść linki ze śledzenia', run: tidyCleanLinks },
