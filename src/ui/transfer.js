@@ -17,7 +17,7 @@ function check(label, desc, value, onChange) {
 /* ---------------- Utwórz kod ---------------- */
 
 export function createCodeDialog() {
-  const opts = { bookmarks: true, iconImages: false };
+  const opts = { bookmarks: true, iconImages: true, bgImages: true };
   const pass = h('input', { class: 'input', type: 'password', placeholder: 'Hasło (opcjonalnie)', autocomplete: 'new-password' });
   const pass2 = h('input', { class: 'input', type: 'password', placeholder: 'Powtórz hasło', autocomplete: 'new-password' });
   const out = h('div');
@@ -39,7 +39,7 @@ export function createCodeDialog() {
             `${fmtLen(code.length)} znaków · ${s.bookmarks} zakładek, ${s.folders} folderów, ${s.workspaces} ${s.workspaces === 1 ? 'przestrzeń' : 'przestrzenie'}`,
             pass.value ? h('span', { class: 'chip ok' }, icon('lock', 12), 'zaszyfrowany') : null),
           area,
-          s.droppedImages ? h('p', { class: 'muted small' }, `Bez ${s.droppedImages} obrazków (tło, ikonki-obrazki) – są za duże na kod. Przenieś je plikiem kopii albo ustaw ponownie.`) : null,
+          s.droppedImages ? h('p', { class: 'muted small' }, `Bez ${s.droppedImages} obrazków (wyłączone powyżej). Na drugim komputerze ustaw je ponownie albo utwórz kod z włączonymi obrazkami.`) : null,
           h('button', { class: 'btn primary wide', onClick: async () => { await copyText(code); toast('Skopiowano kod', { icon: 'copy' }); } }, icon('copy', 15), 'Kopiuj kod')));
       go.textContent = 'Utwórz ponownie';
     } catch (e) {
@@ -56,7 +56,8 @@ export function createCodeDialog() {
     body: [
       h('div', { class: 'tx-opts' },
         check('Zakładki', 'Na drugim komputerze utworzą się brakujące zakładki i foldery', opts.bookmarks, (v) => { opts.bookmarks = v; }),
-        check('Ikonki-obrazki', 'Własne obrazki zamiast ikonek stron – wydłużają kod', opts.iconImages, (v) => { opts.iconImages = v; })),
+        check('Obrazek tła', 'Zmniejszony do Full HD – wydłuża kod, ale tło będzie takie samo', opts.bgImages, (v) => { opts.bgImages = v; }),
+        check('Ikonki-obrazki', 'Własne obrazki zamiast ikonek stron i kolumn', opts.iconImages, (v) => { opts.iconImages = v; })),
       h('div', { class: 'tx-pass' }, pass, pass2),
       h('p', { class: 'muted small' }, 'Z hasłem kod jest zaszyfrowany – bez hasła nikt go nie odczyta. Bez hasła każdy, kto ma kod, zobaczy Twoje zakładki i notatki.'),
       out,
@@ -108,6 +109,7 @@ export function pasteCodeDialog() {
         h('ul', null,
           h('li', null, `${s.bookmarks} zakładek w ${s.folders} folderach${s.withBookmarks ? '' : ' (tylko do dopasowania układu)'}`),
           h('li', null, `${s.workspaces} ${s.workspaces === 1 ? 'przestrzeń' : 'przestrzenie'}, ${s.tags} tagów, ${s.notes} notatek, ${s.reminders} przypomnień, ${s.sessions} sesji`),
+          s.bgImages ? h('li', null, s.bgImages === 1 ? 'obrazek tła' : `${s.bgImages} obrazki tła`) : null,
           s.droppedImages ? h('li', { class: 'muted' }, `${s.droppedImages} obrazków (tło, ikonki) nie było w kodzie`) : null)),
       radios,
       h('p', { class: 'muted small' }, 'Ustawienia Tablicy na tym komputerze zostaną zastąpione. Przed zmianą Tablica robi zrzut – cofniesz go w „Automatyczne zrzuty”.'));

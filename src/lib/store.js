@@ -28,6 +28,7 @@ export const DEFAULT_GLOBAL = {
   sidebar: { open: true, tab: 'widgets', width: 320 },
   tidy: { saveShorten: false, saveClean: false },
   greeting: true,
+  narrowLanes: 'keep',   // mniejszy ekran: keep – kolumny zostają (węższe / przewijanie w bok), wrap – zawijanie do kolejnych rzędów
   userName: '',
   // duży zegar: strefa ('' = lokalna), co pokazać, rozmiar, kolor
   clock: { tz: '', time: true, date: true, seconds: false, shortDate: false, size: 'medium', color: '', accentText: false },

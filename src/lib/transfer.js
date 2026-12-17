@@ -39,6 +39,26 @@ async function keyFrom(password, salt) {
 
 const isImg = (v) => typeof v === 'string' && v.startsWith('data:');
 
+/** Zmniejsza obrazek do najwyżej max px (dłuższy bok) i zapisuje jako JPEG – żeby kod nie miał megabajtów. */
+async function shrinkImage(dataUrl, max = 1920, quality = 0.72) {
+  if (dataUrl.length < 400_000) return dataUrl; // już mały
+  try {
+    const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await c.convertToBlob({ type: 'image/jpeg', quality });
+    return await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return dataUrl;
+  }
+}
+
 /** Drzewo zakładek jako płaska lista [id, parentId, tytuł, adres?] w kolejności przeglądarki. */
 function treeList() {
   const out = [];
@@ -50,13 +70,23 @@ function treeList() {
  * Zbiera dane do kodu. opts.bookmarks – czy wczytanie może tworzyć brakujące zakładki
  * (drzewo jest w kodzie zawsze, bo służy też do dopasowania układu do zakładek drugiego komputera).
  */
-export async function collect({ bookmarks = true, iconImages = false } = {}) {
+export async function collect({ bookmarks = true, iconImages = true, bgImages = true } = {}) {
   const raw = await chrome.storage.local.get(STORAGE_KEYS.filter((k) => !['images', 'trash'].includes(k)));
   const data = JSON.parse(JSON.stringify(raw));
+  const { images: stored = {} } = await chrome.storage.local.get('images');
+  const images = {};
   let droppedImages = 0;
-  // obrazki tła są w osobnym magazynie (MB) – w kodzie zostaje tylko informacja, że były
+  // obrazki tła są w osobnym magazynie (MB) – do kodu trafiają zmniejszone (albo wcale, gdy wyłączone)
   for (const w of data.workspaces || []) {
-    for (const bg of [w.bg, w.lookBackup?.bg]) if (bg?.image) { bg.image = ''; droppedImages++; }
+    for (const bg of [w.bg, w.lookBackup?.bg]) {
+      if (!bg?.image) continue;
+      const ref = bg.image.startsWith('img:') ? bg.image.slice(4) : null;
+      const src = ref ? stored[ref] : isImg(bg.image) ? bg.image : null;
+      if (!bgImages || !src) { bg.image = ''; droppedImages++; continue; }
+      const id = ref || Math.random().toString(36).slice(2, 10);
+      images[id] ||= await shrinkImage(src);
+      bg.image = 'img:' + id;
+    }
     if (!iconImages) {
       const lanes = [...(w.lanes || []), ...Object.values(w.rootLayouts || {}).flatMap((l) => l?.lanes || [])];
       for (const l of lanes) if (isImg(l.icon)) { l.icon = ''; droppedImages++; }
@@ -71,6 +101,7 @@ export async function collect({ bookmarks = true, iconImages = false } = {}) {
     bookmarks,
     tree: treeList(),
     data,
+    images,
     droppedImages,
   };
 }
@@ -154,6 +185,7 @@ export function summary(p) {
     reminders: (d.reminders || []).filter((r) => !r.done).length,
     sessions: (d.sessions || []).length,
     droppedImages: p.droppedImages || 0,
+    bgImages: Object.keys(p.images || {}).length,
     withBookmarks: p.bookmarks !== false,
   };
 }
@@ -289,9 +321,9 @@ export async function applyPayload(p, { mode = 'merge', onStep = () => {} } = {}
 
   onStep('Zapisywanie ustawień…');
   const data = remapData(p.data, map);
-  // obrazki tła tego komputera zostają w magazynie (kod ich nie zawiera)
+  // obrazki tła: te z kodu dochodzą do magazynu, a obrazki tego komputera zostają
   const { images = {} } = await chrome.storage.local.get('images');
-  const keep = { images, trash: S.trash };
+  const keep = { images: { ...images, ...(p.images || {}) }, trash: S.trash };
   await chrome.storage.local.remove(STORAGE_KEYS.filter((k) => !(k in keep)));
   await chrome.storage.local.set({ ...data, ...keep });
   const now = Date.now();
