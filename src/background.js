@@ -85,7 +85,7 @@ async function dailyJobs() {
     if (!snaps[0] || Date.now() - snaps[0].at > DAY * 0.9) {
       const copy = {};
       // bez obrazków tła (duże i rzadko zmieniane) i bez znacznika zapisu
-      for (const [k, v] of Object.entries(data)) if (k !== 'snapshots' && k !== 'images' && k !== '__writer') copy[k] = v;
+      for (const [k, v] of Object.entries(data)) if (k !== 'snapshots' && k !== 'images' && k !== 'calendars' && k !== '__writer') copy[k] = v;
       snaps.unshift({ at: Date.now(), data: copy });
       await chrome.storage.local.set({ snapshots: snaps.slice(0, 7) });
     }

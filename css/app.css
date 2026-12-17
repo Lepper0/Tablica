@@ -1496,3 +1496,63 @@ body.dnd-on .lane-edge::after { content: ''; position: absolute; inset: 8px 5px;
 .widget.colored .widget-head { color: color-mix(in srgb, var(--wcolor) 70%, var(--text)); }
 .lane-body > .widget.drop-before { box-shadow: 0 -3px 0 var(--accent); }
 .lane-body > .widget.drop-after { box-shadow: 0 3px 0 var(--accent); }
+
+/* =====================================================================
+   Kalendarz: wydarzenia z plików .ics
+   ===================================================================== */
+
+.cal-wrap { position: relative; display: flex; flex-direction: column; gap: 10px; border-radius: 12px; }
+.cal-c.has::after { display: none; }
+.cal-c { flex-direction: column; gap: 1px; }
+.cal-dots { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
+.cal-dots i { width: 4px; height: 4px; border-radius: 50%; }
+.cal-dots i.rem { background: var(--accent); }
+.cal-c.today .cal-dots i { box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+.cal-c.sel:not(.today) { background: rgba(var(--accent-rgb), .18); color: var(--text); box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .6); }
+.cal-c.today.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+
+.cal-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.cal-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-panel-head strong { font-size: 13px; }
+.cal-panel-head strong::first-letter { text-transform: uppercase; }
+.cal-panel .btn { align-self: flex-start; }
+.cal-list { display: flex; flex-direction: column; gap: 4px; }
+.cal-empty { margin: 0; }
+.cal-ev {
+  position: relative; display: flex; align-items: stretch; gap: 9px; padding: 6px 8px 6px 6px; border-radius: 9px;
+  background: color-mix(in srgb, var(--ev) 12%, transparent); cursor: default; transition: background-color .14s, transform .14s var(--out);
+}
+.cal-ev:hover { background: color-mix(in srgb, var(--ev) 20%, transparent); }
+.cal-ev-bar { width: 3px; border-radius: 2px; background: var(--ev); flex-shrink: 0; }
+.cal-ev-main { flex: 1; min-width: 0; }
+.cal-ev-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev-meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev.over { opacity: .55; }
+.cal-ev.live { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev) 55%, transparent); }
+.cal-ev-live { align-self: center; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ev); background: color-mix(in srgb, var(--ev) 18%, transparent); padding: 2px 6px; border-radius: 8px; animation: dropPulse 2s ease-in-out infinite; }
+.cal-ev.rem .cal-ev-title { color: var(--text); }
+
+.cal-import-hint {
+  display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 10px; border: 1.5px dashed var(--border-strong);
+  background: transparent; color: var(--muted); font-size: 12.5px; text-align: left; transition: border-color .15s, color .15s, background-color .15s;
+}
+.cal-import-hint:hover { border-color: var(--accent); color: var(--text); background: rgba(var(--accent-rgb), .06); }
+.cal-import-hint svg { flex-shrink: 0; color: var(--accent); }
+
+.cal-drop-hint {
+  position: absolute; inset: -4px; display: none; align-items: center; justify-content: center; gap: 8px; border-radius: 12px;
+  border: 2px dashed var(--accent); background: rgba(var(--accent-rgb), .14); backdrop-filter: blur(3px);
+  color: var(--text); font-weight: 600; pointer-events: none; z-index: 2;
+}
+.cal-wrap.ics-drop .cal-drop-hint { display: flex; animation: popIn .2s var(--spring); }
+
+/* ustawienia → kalendarze */
+.cal-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cal-row:last-child { border-bottom: 0; }
+.cal-row.off { opacity: .55; }
+.cal-row .cal-name { max-width: none; width: 100%; height: 30px; margin-bottom: 3px; font-weight: 500; }
+.cal-color-btn { width: 22px; height: 22px; border-radius: 50%; border: 0; flex-shrink: 0; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--border-strong); transition: transform .2s var(--spring); }
+.cal-color-btn:hover { transform: scale(1.15); }
+.cal-howto-body { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cal-howto-body strong { font-size: 13px; margin-top: 4px; }
+.cal-howto-body ol { margin: 0; }

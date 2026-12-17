@@ -6,6 +6,8 @@ import { icon } from '../lib/icons.js';
 import { S, ws, commit } from '../lib/store.js';
 import { uid, copyText, debounce, imageToDataUrl, pickFile, normalizeUrl } from '../lib/util.js';
 import { toast, formDialog } from './kit.js';
+import { importCalendars } from './calendars.js';
+import { openSettings } from './settings.js';
 
 const save = () => commit('workspaces');
 const saveQuiet = debounce(() => commit('workspaces', { render: false }), 400);
@@ -30,6 +32,10 @@ export function newWidgetDefaults(type) {
 export function widgetMenuExtra(wd) {
   switch (wd.type) {
     case 'countdown': return [{ icon: 'calendar', label: 'Zmień datę…', run: () => editCountdown(wd) }];
+    case 'calendar': return [
+      { icon: 'upload', label: 'Importuj kalendarz (.ics)…', run: () => importCalendars() },
+      { icon: 'settings', label: 'Zarządzaj kalendarzami…', run: () => openSettings('calendars') },
+    ];
     case 'counter': return [{ icon: 'settings', label: 'Ustawienia licznika…', run: () => editCounter(wd) }];
     case 'photo': return [
       { icon: 'image', label: 'Dodaj zdjęcia…', run: () => addPhotos(wd) },

@@ -28,8 +28,14 @@ Ręcznie: pobierz nową wersję w to samo miejsce (albo `git pull`) i kliknij �
 - **Okienko zakładki** – edycja nazwy i adresu, różdżka porządkująca nazwę, ulubione, komentarz, przypomnienie, przypięcie, kolor, tagi, przesuwanie strzałkami, ukrywanie.
 - **Paleta poleceń** (Ctrl/⌘+K), wklejanie linków (Ctrl/⌘+V), cofanie (Ctrl/⌘+Z), pełna obsługa klawiatury (`?` pokazuje skróty).
 - **Wygląd** – motywy jasny/ciemny/czarny, kolor akcentu, tła (wzory, własny obrazek, kolor), zegar z ustawieniami (⋯ w prawym górnym rogu), motywy specjalne z efektami: śnieg, święta, Halloween, jesień, wiosna, kosmos i inne.
-- **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz) i drzewo zakładek.
+- **Panel boczny** – widżety (zegar ze strefami, notatki, lista zadań, przypomnienia, minutnik, kalendarz z wydarzeniami z plików .ics) i drzewo zakładek.
 - **Przestrzenie robocze, sesje kart, porządki** (duplikaty, linki śledzące, puste foldery), **kosz** z przywracaniem i **kopie zapasowe**.
+
+## Co nowego w 2.8.0 – kalendarze z plików .ics
+
+- **Import kalendarzy** z Google Calendar, Apple Kalendarza, Outlooka i innych – plik `.ics` albo cały ZIP z eksportu Google (Tablica sama go rozpakuje). Zaimportuj w **Ustawienia → Kalendarze**, z menu ⋯ widżetu Kalendarz albo po prostu upuść plik na widżet.
+- **Widżet Kalendarz** pokazuje kolorowe kropki w dniach z wydarzeniami, listę najbliższych wydarzeń, a po kliknięciu dnia – jego plan z godzinami i miejscem. Obsługuje wydarzenia całodniowe, wielodniowe i powtarzające się oraz strefy czasowe.
+- Każdy kalendarz ma własny kolor i można go chwilowo ukryć. Kalendarze nie odświeżają się same – po zmianach w Google/Apple zaimportuj plik ponownie albo kliknij „Zaktualizuj” (wydarzenia zostaną zastąpione, nic się nie zdubluje).
 
 ## Co nowego w 2.7.0 – dopasowanie interfejsu
 

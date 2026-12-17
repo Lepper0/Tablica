@@ -23,7 +23,8 @@ export async function exportBackup() {
 
 async function applyData(data) {
   // obrazki tła zostają, jeśli kopia ich nie zawiera (np. dzienne zrzuty)
-  await chrome.storage.local.remove(STORAGE_KEYS.filter((k) => k !== 'images' || 'images' in data));
+  // obrazki tła i kalendarze zostają, jeśli kopia ich nie zawiera (np. dzienne zrzuty)
+  await chrome.storage.local.remove(STORAGE_KEYS.filter((k) => !['images', 'calendars'].includes(k) || k in data));
   await chrome.storage.local.set(data);
   // przypomnienia → alarmy
   const now = Date.now();

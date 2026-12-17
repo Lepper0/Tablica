@@ -15,6 +15,7 @@ import { openFolder } from './views.js';
 import { newWidgetDefaults, widgetMenuExtra, widgetBody2 } from './widgets2.js';
 import { FOLDER_COLORS } from '../lib/store.js';
 import { lanesOn, placeInLane, reconcileLanes } from './lanes.js';
+import { eventsBetween, daysOf, timeLabel, eventRow, importCalendars, acceptIcsDrop } from './calendars.js';
 
 export const WIDGET_TYPES = [
   { type: 'clock', name: 'Zegar i strefy czasowe', icon: 'clock' },
@@ -447,39 +448,93 @@ function calendarW(wd) {
   const first = new Date(ym.getFullYear(), ym.getMonth(), 1);
   const start = (first.getDay() + 6) % 7; // poniedziałek = 0
   const days = new Date(ym.getFullYear(), ym.getMonth() + 1, 0).getDate();
-  const byDay = new Map();
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fromYmd = (s2) => { const [y, m, d] = s2.split('-').map(Number); return new Date(y, m - 1, d); };
+
+  // przypomnienia i wydarzenia z zaimportowanych kalendarzy, pogrupowane po dniach
+  const remByDay = new Map();
   for (const r of S.reminders.filter((x) => !x.done)) {
     const k = new Date(r.when).toDateString();
-    byDay.set(k, [...(byDay.get(k) || []), r]);
+    remByDay.set(k, [...(remByDay.get(k) || []), r]);
   }
+  const evByDay = new Map();
+  for (const o of eventsBetween(first.getTime(), new Date(ym.getFullYear(), ym.getMonth() + 1, 1).getTime())) {
+    for (const k of daysOf(o)) evByDay.set(k, [...(evByDay.get(k) || []), o]);
+  }
+
   const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const cells = [];
   for (let i = 0; i < start; i++) cells.push(h('span', { class: 'cal-c empty' }));
   for (let d = 1; d <= days; d++) {
     const date = new Date(ym.getFullYear(), ym.getMonth(), d);
-    const isToday = date.toDateString() === now.toDateString();
-    const list = byDay.get(date.toDateString()) || [];
+    const key = date.toDateString();
+    const isToday = key === now.toDateString();
+    const rems = remByDay.get(key) || [];
+    const evs = evByDay.get(key) || [];
     const dow = (date.getDay() + 6) % 7;
+    const colors = [...new Set(evs.map((o) => o.cal.color))].slice(0, 3);
+    const tip = [
+      ...evs.slice(0, 8).map((o) => `${timeLabel(o, key)}  ${o.ev.title}`),
+      evs.length > 8 ? `…i ${evs.length - 8} więcej` : '',
+      ...rems.map((r) => new Date(r.when).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + '  🔔 ' + r.title),
+    ].filter(Boolean).join('\n');
     cells.push(h('button', {
-      class: ['cal-c', isToday && 'today', list.length && 'has', dow >= 5 && 'weekend', date < today0 && 'past'],
-      'data-tip': list.length ? list.map((r) => new Date(r.when).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + '  ' + r.title).join('\n') : 'Dodaj przypomnienie na ' + date.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }),
-      onClick: () => {
-        const dd = new Date(date);
-        if (isToday) dd.setHours(now.getHours() + 1, 0, 0, 0);
-        else dd.setHours(9, 0, 0, 0);
-        reminderDialog({ when: dd.getTime() });
-      },
-    }, String(d)));
+      class: ['cal-c', isToday && 'today', (rems.length || evs.length) && 'has', dow >= 5 && 'weekend', date < today0 && 'past', wd.sel === ymd(date) && 'sel'],
+      'data-tip': tip || 'Pokaż dzień ' + date.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }),
+      onClick: () => { wd.sel = wd.sel === ymd(date) ? null : ymd(date); markAnim('cal:' + wd.id); commit('workspaces'); },
+    }, String(d),
+    colors.length || rems.length
+      ? h('span', { class: 'cal-dots' }, colors.map((c) => h('i', { style: { background: c } })), rems.length ? h('i', { class: 'rem' }) : null)
+      : null));
   }
   const shift = (n) => { wd.ym = new Date(ym.getFullYear(), ym.getMonth() + n, 1).getTime(); commit('workspaces'); };
-  return [
+
+  // panel wybranego dnia albo „Najbliższe”
+  let panel;
+  if (wd.sel) {
+    const day = fromYmd(wd.sel);
+    const key = day.toDateString();
+    const evs = eventsBetween(day.getTime(), day.getTime() + 864e5).filter((o) => daysOf(o).includes(key));
+    const rems = S.reminders.filter((r) => !r.done && new Date(r.when).toDateString() === key);
+    panel = applyAnim(h('div', { class: 'cal-panel' },
+      h('div', { class: 'cal-panel-head' },
+        h('strong', null, day.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })),
+        h('button', { class: 'icon-btn sm', 'data-tip': 'Zamknij', onClick: () => { wd.sel = null; commit('workspaces'); } }, icon('x', 13))),
+      evs.length || rems.length
+        ? h('div', { class: 'cal-list' },
+            evs.map((o) => eventRow(o, key)),
+            rems.map((r) => h('div', { class: 'cal-ev rem', style: { '--ev': 'var(--accent)' }, 'data-tip': r.title },
+              h('i', { class: 'cal-ev-bar' }),
+              h('div', { class: 'cal-ev-main' }, h('div', { class: 'cal-ev-title' }, '🔔 ' + r.title), h('div', { class: 'cal-ev-meta' }, new Date(r.when).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + ' · przypomnienie')))))
+        : h('p', { class: 'muted small cal-empty' }, 'Brak wydarzeń tego dnia.'),
+      h('button', { class: 'btn sm ghost', onClick: () => {
+        const dd = new Date(day);
+        if (key === now.toDateString()) dd.setHours(now.getHours() + 1, 0, 0, 0);
+        else dd.setHours(9, 0, 0, 0);
+        reminderDialog({ when: dd.getTime() });
+      } }, icon('plus', 13), 'Przypomnienie na ten dzień')), 'cal:' + wd.id, 'expand', 300);
+  } else if (S.calendars.length) {
+    const t = Date.now();
+    const next = eventsBetween(t - 864e5, t + 30 * 864e5).filter((o) => o.end > t).slice(0, 4);
+    panel = h('div', { class: 'cal-panel upcoming' },
+      h('div', { class: 'cm-label' }, 'Najbliższe'),
+      next.length ? h('div', { class: 'cal-list' }, next.map((o) => eventRow(o))) : h('p', { class: 'muted small cal-empty' }, 'Nic w ciągu 30 dni.'));
+  } else {
+    panel = h('button', { class: 'cal-import-hint', onClick: () => importCalendars() }, icon('upload', 14),
+      h('span', null, 'Importuj kalendarz (.ics) z Google, Apple lub Outlooka – albo upuść plik tutaj'));
+  }
+
+  const wrap = h('div', { class: 'cal-wrap' },
     h('div', { class: 'cal-head' },
       h('button', { class: 'icon-btn sm', onClick: () => shift(-1) }, icon('chevronLeft', 14)),
       h('strong', { class: 'grow', style: { textAlign: 'center', textTransform: 'capitalize' } }, ym.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })),
       ym.getMonth() !== now.getMonth() || ym.getFullYear() !== now.getFullYear() ? h('button', { class: 'btn sm ghost', onClick: () => { delete wd.ym; commit('workspaces'); } }, 'Dziś') : null,
       h('button', { class: 'icon-btn sm', onClick: () => shift(1) }, icon('chevronRight', 14))),
     h('div', { class: 'cal-grid' }, ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'].map((d) => h('span', { class: 'cal-c dow' }, d)), cells),
-  ];
+    panel,
+    h('div', { class: 'cal-drop-hint' }, icon('upload', 16), 'Upuść, aby zaimportować'));
+  acceptIcsDrop(wrap);
+  return wrap;
 }
 
 /* --- zegar ze strefami --- */

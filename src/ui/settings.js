@@ -15,6 +15,7 @@ import { autoArrange } from './views.js';
 import { setBoardCols } from './lanes.js';
 import { HEADER_TOOLS, pickRoot, placeSeg, setPlace } from './header.js';
 import { setHidden } from './itemPop.js';
+import { calendarsSection } from './calendars.js';
 import { iconPicker, rootPicker } from './dialogs.js';
 import { tidyDuplicates, tidyCleanLinks, tidyShortenTitles, tidyEmptyFolders, tidyGroupBySite, sortFolder } from './tidy.js';
 import { exportBackup, importBackup, listSnapshots, takeSnapshot, restoreSnapshot, chooseMirrorFolder, forgetMirrorFolder, writeMirror, mirrorHandle, exportBookmarksHtml } from './backup.js';
@@ -32,6 +33,7 @@ const SECTIONS = [
   { id: 'general', label: 'Ogólne', icon: 'settings', desc: 'Codzienne zachowanie' },
   { header: 'Dane' },
   { id: 'tidy', label: 'Porządki', icon: 'sparkles', desc: 'Sprzątanie wielu zakładek naraz' },
+  { id: 'calendars', label: 'Kalendarze', icon: 'calendar', desc: 'Wydarzenia z Google, Apple i Outlooka z plików .ics' },
   { id: 'trash', label: 'Kosz', icon: 'trash', desc: '' },
   { id: 'backup', label: 'Kopia zapasowa', icon: 'archive', desc: 'Zakładki synchronizuje przeglądarka; resztę trzymamy na tym urządzeniu' },
   { id: 'permissions', label: 'Uprawnienia', icon: 'shield', desc: 'Tablica prosi o dostęp dopiero, gdy funkcja go potrzebuje' },
@@ -126,6 +128,7 @@ function sectionBody(id, repaint) {
     case 'toolbar': return toolbar();
     case 'general': return general(repaint);
     case 'tidy': return tidy();
+    case 'calendars': return calendarsSection(repaint, { group, row });
     case 'trash': return trash(repaint);
     case 'backup': return backup(repaint);
     case 'permissions': return permissions(repaint);

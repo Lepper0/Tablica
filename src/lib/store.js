@@ -136,8 +136,8 @@ export function makeWs(over = {}) {
   return w;
 }
 
-const KEYS = ['global', 'workspaces', 'meta', 'tags', 'reminders', 'sessions', 'trash', 'visits', 'images'];
-const EMPTY = { meta: {}, tags: [], reminders: [], sessions: [], trash: [], visits: {}, images: {} };
+const KEYS = ['global', 'workspaces', 'meta', 'tags', 'reminders', 'sessions', 'trash', 'visits', 'images', 'calendars'];
+const EMPTY = { meta: {}, tags: [], reminders: [], sessions: [], trash: [], visits: {}, images: {}, calendars: [] };
 
 export const S = {
   global: clone(DEFAULT_GLOBAL),
@@ -149,6 +149,7 @@ export const S = {
   trash: [],       // [{id, at, kind, title, ...}]
   visits: {},      // id zakładki -> liczba otwarć
   images: {},      // id -> dataURL obrazka tła (osobno, żeby zmiana ustawień nie przepisywała megabajtów)
+  calendars: [],   // [{ id, name, color, visible, importedAt, fileName, events: [...] }] – zaimportowane pliki .ics
 };
 
 const listeners = new Set();
